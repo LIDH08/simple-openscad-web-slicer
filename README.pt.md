@@ -78,6 +78,31 @@ com_furo = true;
 $fn = 64;
 ```
 
+## Usar com um assistente de IA
+
+Podes pedir ao Claude (ou a outro assistente de IA) modelos que se importam diretamente no OpenSCAD Web.
+Cola isto no início do pedido:
+
+```text
+Escreve um modelo OpenSCAD para o "simple-openscad-web-slicer". Regras:
+- Um único ficheiro .scad. Se forem precisos vários ficheiros, dá um .zip com main.scad
+  e os outros ficheiros referidos com include/use em caminhos relativos.
+- Unidades em mm. A peça assenta em Z=0 na posição de impressão (face plana maior para baixo),
+  evitando suportes sempre que possível.
+- Todas as medidas ajustáveis são variáveis no topo, antes do primeiro module, com comentários
+  do Customizer do OpenSCAD: uma linha de descrição por cima, "// [min:passo:max]" para números,
+  "// [a, b, c]" para escolhas, true/false para opções, em grupos /* [Grupo] */.
+  O $fn e as constantes internas ficam em /* [Hidden] */.
+- Usa uma variável "folga" (por omissão 0.2) para encaixes, furos e insertos.
+- Várias peças: acrescenta peca = "todas"; // [todas, peca1, peca2] e, em "todas", põe-nas lado a lado.
+- Só há BOSL2 (include <BOSL2/std.scad>) e MCAD. Nenhuma outra biblioteca.
+- Primeira linha: um comentário com as definições de impressão sugeridas, ex.:
+  // Impressão: PLA, camada 0,2 mm, 3 paredes, 20% enchimento, sem suportes
+- Faz echo() das medidas gerais da peça.
+```
+
+Depois cola o código no editor (ou importa o `.scad` / `.zip` com 📥), carrega em **▶ Render** e **🔪 Fatiar**.
+
 ## Segurança
 
 Só na rede local ou atrás de VPN. A senha é simples (HTTP Basic), o servidor corre qualquer código OpenSCAD que receba e o "Enviar e imprimir" arranca a impressora à distância.

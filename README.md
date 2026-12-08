@@ -80,6 +80,31 @@ with_hole = true;
 $fn = 64;
 ```
 
+## Using with an AI assistant
+
+You can ask Claude (or another AI assistant) to write models that import straight into OpenSCAD Web.
+Paste this at the start of your request:
+
+```text
+Write an OpenSCAD model for "simple-openscad-web-slicer". Rules:
+- One self-contained .scad file. If you need several files, give a .zip with main.scad
+  and the other files referenced with relative include/use paths.
+- Units in mm. The part sits on Z=0 in its print orientation (largest flat face down),
+  avoiding supports where possible.
+- Every adjustable dimension is a top-level variable before the first module, with
+  OpenSCAD Customizer comments: a description line above, "// [min:step:max]" for numbers,
+  "// [a, b, c]" for choices, true/false for options, grouped with /* [Group] */.
+  Put $fn and internal constants under /* [Hidden] */.
+- Use a "clearance" variable (default 0.2) for fits, holes and inserts.
+- Several parts: add part = "all"; // [all, part1, part2] and lay them out side by side for "all".
+- Only BOSL2 (include <BOSL2/std.scad>) and MCAD are available. No other libraries.
+- First line: a comment with suggested print settings, e.g.
+  // Print: PLA, 0.2 mm layers, 3 walls, 20% infill, no supports
+- echo() the main overall dimensions.
+```
+
+Then paste the code into the editor (or import the `.scad` / `.zip` with 📥), tap **▶ Render** and **🔪 Slice**.
+
 ## Security
 
 Use it only on your local network or behind a VPN. Authentication is a simple HTTP Basic password, the server runs any OpenSCAD code it is given, and "Send and print" starts the printer remotely.
