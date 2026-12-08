@@ -1,0 +1,19 @@
+{
+  "_info": "Impressoras para onde o G-code pode ser enviado. type: moonraker (Klipper/Mainsail/Fluidd), octoprint ou none. profile = ficheiro em profiles/printer/",
+  "voron": {
+    "name": "Voron 2.4",
+    "profile": "Voron 2.4.ini",
+    "default_filament": "ASA.ini",
+    "type": "moonraker",
+    "url": "http://192.168.1.XXX:7125",
+    "api_key": ""
+  },
+  "x5sa": {
+    "name": "Tronxy X5SA 330",
+    "profile": "Tronxy X5SA 330.ini",
+    "default_filament": "PLA.ini",
+    "type": "moonraker",
+    "url": "http://192.168.1.XXX:7125",
+    "api_key": ""
+  }
+}

@@ -1,0 +1,36 @@
+# OpenSCAD Web (porta 8096) + Slicer Web (porta 8097)
+# Install:  cd /opt/simple-openscad-web-slicer && docker compose up -d --build
+x-auth: &auth
+  APP_USER: admin
+  APP_PASSWORD: "change-me"   # same password for both; empty = no password (trusted network only)
+  TZ: Europe/Lisbon
+
+services:
+  openscad-web:
+    build: ./openscad-web
+    image: openscad-web:local
+    container_name: openscad-web
+    restart: unless-stopped
+    ports: ["8096:8096"]
+    environment:
+      <<: *auth
+      RENDER_TIMEOUT: "600"
+      SLICER_URL: http://slicer-web:8097
+      SLICER_PUBLIC_URL: ""         # vazio = mesmo IP que usas para o OpenSCAD, porta 8097
+    volumes: ["./data/openscad:/data"]
+    cpus: "3"
+    mem_limit: 3g
+
+  slicer-web:
+    build: ./slicer-web
+    image: slicer-web:local
+    container_name: slicer-web
+    restart: unless-stopped
+    ports: ["8097:8097"]
+    environment:
+      <<: *auth
+      SLICE_TIMEOUT: "900"
+      KEEP_DAYS: "14"               # apaga modelos e G-codes com mais de 14 dias
+    volumes: ["./data/slicer:/data"] # perfis em data/slicer/profiles, impressoras em data/slicer/printers.json
+    cpus: "3"
+    mem_limit: 3g

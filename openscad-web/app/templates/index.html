@@ -1,0 +1,510 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16181d">
+<title>OpenSCAD Web</title>
+<link rel="stylesheet" href="static/vendor/codemirror.min.css">
+<link rel="stylesheet" href="static/vendor/material-darker.min.css">
+<script src="static/vendor/codemirror.min.js"></script>
+<script src="static/vendor/clike.min.js"></script>
+<script src="static/vendor/matchbrackets.min.js"></script>
+<script src="static/vendor/closebrackets.min.js"></script>
+<script type="importmap">{"imports":{"three":"./static/vendor/three.module.min.js"}}</script>
+<style>
+:root{--bg:#16181d;--panel:#1e2128;--line:#2c3039;--fg:#e6e6e6;--mut:#9aa0aa;--acc:#f9d72c;--ok:#4caf50;--err:#ef5350;--warn:#ffb300}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:15px/1.4 system-ui,-apple-system,Roboto,sans-serif}
+body{display:flex;flex-direction:column;height:100dvh}
+header{display:flex;gap:6px;align-items:center;padding:6px 8px;background:var(--panel);border-bottom:1px solid var(--line)}
+header .name{flex:1;min-width:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header .name small{color:var(--mut);font-weight:400}
+button,.btn{background:#2a2e37;color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px 12px;font:inherit;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+button:active{transform:scale(.97)}
+button.primary{background:var(--acc);color:#111;border-color:var(--acc);font-weight:700}
+button.danger{color:var(--err)}
+button:disabled{opacity:.5}
+main{flex:1;display:flex;min-height:0}
+.left{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0}
+.pane{flex:1;display:none;min-height:0;overflow:auto}
+.pane.on{display:flex;flex-direction:column}
+#viewer{flex:1;position:relative;min-height:0;background:radial-gradient(#252a33,#14161a)}
+#viewer canvas{display:block;width:100%;height:100%;touch-action:none}
+#viewer .hud{position:absolute;left:8px;top:8px;font-size:13px;color:var(--mut);pointer-events:none;text-shadow:0 1px 2px #000}
+#viewer .tools{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:6px}
+#viewer .tools button{padding:6px 10px;font-size:13px;opacity:.9}
+#viewer .dl{position:absolute;left:8px;bottom:8px;right:8px;display:flex;gap:6px;flex-wrap:wrap}
+#viewer img.svg2d{position:absolute;inset:0;margin:auto;max-width:92%;max-height:80%;background:#fff;border-radius:6px;display:none}
+#busy{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:#0009;font-size:17px;z-index:5}
+#busy.on{display:flex}
+.spin{width:26px;height:26px;border:3px solid #fff3;border-top-color:var(--acc);border-radius:50%;animation:r 1s linear infinite;margin-right:10px}
+@keyframes r{to{transform:rotate(360deg)}}
+.CodeMirror{flex:1;height:auto;font-size:14px}
+.cm-err-line{background:#ef53502e !important}
+.keys{display:flex;gap:4px;overflow-x:auto;padding:4px;background:var(--panel);border-top:1px solid var(--line)}
+.keys button{padding:6px 11px;font-family:monospace;font-size:16px;flex:0 0 auto}
+nav.tabs{display:flex;background:var(--panel);border-top:1px solid var(--line)}
+nav.tabs button{flex:1;border:0;border-radius:0;background:none;padding:10px 4px;color:var(--mut);justify-content:center;font-size:13px;flex-direction:column;gap:2px}
+nav.tabs button.on{color:var(--acc);box-shadow:inset 0 2px 0 var(--acc)}
+nav.tabs .badge{display:none;background:var(--err);color:#fff;border-radius:9px;font-size:11px;padding:0 6px}
+nav.tabs .badge.on{display:inline}
+#console{font:13px/1.45 ui-monospace,monospace;padding:8px;white-space:pre-wrap;word-break:break-word}
+.msg{padding:6px 8px;border-left:3px solid var(--mut);margin:4px 0;background:#ffffff08;border-radius:4px;white-space:pre-wrap}
+.msg.ERROR{border-color:var(--err)}.msg.WARNING,.msg.DEPRECATED{border-color:var(--warn)}.msg.ECHO{border-color:#64b5f6}
+.msg.click{cursor:pointer}.msg .ln{color:var(--acc)}
+.status{padding:8px;font-weight:600}.status.ok{color:var(--ok)}.status.err{color:var(--err)}
+details.raw{margin-top:10px;color:var(--mut)}
+.form{padding:10px;display:flex;flex-direction:column;gap:12px}
+.form h3{margin:10px 0 0;font-size:14px;color:var(--acc);text-transform:uppercase;letter-spacing:.05em}
+.prm label{display:block;font-weight:600}
+.prm .desc{color:var(--mut);font-size:13px}
+.prm .row{display:flex;gap:8px;align-items:center;margin-top:4px}
+.prm input[type=range]{flex:1;accent-color:var(--acc)}
+.prm input[type=number],.prm input[type=text],.prm select,.form input[type=text]{background:#111318;color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:7px;font:inherit;width:100%}
+.prm input[type=number]{width:96px}
+.prm.changed label::after{content:" •";color:var(--acc)}
+.prm input[type=checkbox]{width:22px;height:22px;accent-color:var(--acc)}
+.empty{color:var(--mut);padding:16px}
+.plist .item{display:flex;align-items:center;gap:8px;padding:10px;border-bottom:1px solid var(--line);cursor:pointer}
+.plist .item.cur{background:#f9d72c14}
+.plist .item .n{flex:1;font-weight:600}
+.plist .item small{color:var(--mut)}
+.grid2{display:flex;flex-wrap:wrap;gap:8px}
+.foot{color:var(--mut);font-size:12px;padding:10px}
+@media (min-width:900px){
+  main{flex-direction:row}
+  .left{flex:0 0 46%;border-right:1px solid var(--line)}
+  #pane-3d{display:flex !important;flex:1}
+  nav.tabs button[data-tab="3d"]{display:none}
+  .left nav.tabs{order:-1;border-top:0;border-bottom:1px solid var(--line)}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="name" id="pname">—</div>
+  <button id="bUpload" title="Abrir ficheiro .scad ou .zip">📥</button>
+  <button id="bSave" title="Guardar (Ctrl+S)">💾</button>
+  <button id="bRender" class="primary" title="Renderizar (Ctrl+Enter)">▶ Render</button>
+</header>
+<main>
+  <div class="left">
+    <div class="pane on" id="pane-code">
+      <textarea id="code"></textarea>
+      <div class="keys" id="keys"></div>
+    </div>
+    <div class="pane" id="pane-params"><div class="form" id="params"></div></div>
+    <div class="pane" id="pane-console"><div id="console"><div class="empty">Ainda não houve nenhum render.</div></div></div>
+    <div class="pane" id="pane-proj">
+      <div class="form">
+        <div class="grid2">
+          <button id="bNew">➕ Novo</button>
+          <button id="bImport">📥 Importar .scad / .zip</button>
+          <button id="bAux">📎 Adicionar ficheiros</button>
+          <button id="bRename">✏️ Mudar nome</button>
+          <a class="btn" id="bZip">🗜️ Descarregar zip</a>
+          <button id="bDel" class="danger">🗑️ Apagar</button>
+        </div>
+        <div class="desc" id="pfiles" style="color:var(--mut);font-size:13px"></div>
+      </div>
+      <div class="plist" id="plist"></div>
+      <div class="foot" id="info"></div>
+    </div>
+    <nav class="tabs" id="tabs">
+      <button data-tab="code" class="on">✏️<span>Código</span></button>
+      <button data-tab="params">🎚️<span>Parâmetros <span class="badge" id="pbadge"></span></span></button>
+      <button data-tab="3d">🧊<span>3D</span></button>
+      <button data-tab="console">🖥️<span>Consola <span class="badge" id="ebadge"></span></span></button>
+      <button data-tab="proj">📁<span>Projetos</span></button>
+    </nav>
+  </div>
+  <div class="pane" id="pane-3d">
+    <div id="viewer">
+      <img class="svg2d" id="svg2d" alt="">
+      <div class="hud" id="hud">Carrega em ▶ Render</div>
+      <div class="tools">
+        <button id="vFit" title="Enquadrar">⤢</button>
+        <button id="vTop" title="Vista de cima">⬇︎</button>
+        <button id="vWire" title="Arame">▦</button>
+      </div>
+      <div class="dl" id="dl"></div>
+      <div id="busy"><div class="spin"></div><span id="busyTxt">A renderizar…</span></div>
+    </div>
+  </div>
+</main>
+<input type="file" id="fImport" hidden>
+<input type="file" id="fAux" multiple hidden>
+
+<script>
+// ------------------------------------------------------------------ estado
+const DEFAULT_CODE = {{ default_code|tojson }};
+const S = {name: null, params: {}, defs: [], lastOk: null, dirty: false};
+const $ = id => document.getElementById(id);
+const store = {get(k){try{return localStorage.getItem(k)}catch(e){return null}}, set(k,v){try{localStorage.setItem(k,v)}catch(e){}}, del(k){try{localStorage.removeItem(k)}catch(e){}}};
+async function api(url, opt={}) {
+  const r = await fetch(url, opt);
+  const ct = r.headers.get('content-type') || '';
+  const j = ct.includes('json') ? await r.json() : {ok: r.ok, error: await r.text()};
+  if (!r.ok && j.ok === undefined) j.ok = false;
+  return j;
+}
+const post = (url, body) => api(url, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+
+// ------------------------------------------------------------------ editor
+const W = s => Object.fromEntries(s.split(' ').map(w => [w, true]));
+CodeMirror.defineMIME('text/x-openscad', {name: 'clike',
+  keywords: W('module function if else for let each intersection_for include use echo assert'),
+  builtin: W('cube sphere cylinder polyhedron square circle polygon text translate rotate scale mirror multmatrix color offset hull minkowski union difference intersection linear_extrude rotate_extrude projection import surface render children resize abs sign sin cos tan acos asin atan atan2 floor round ceil ln len log pow sqrt exp min max norm cross concat lookup str chr ord search version version_num parent_module is_undef is_bool is_num is_string is_list is_function'),
+  atoms: W('true false undef PI'), blockKeywords: W('module function if else for'), typeFirstDefinitions: false,
+  hooks: {'$': s => { s.eatWhile(/\w/); return 'variable-2'; }, '#': () => 'meta'}});
+const cm = CodeMirror.fromTextArea($('code'), {mode: 'text/x-openscad', theme: 'material-darker', lineNumbers: true,
+  indentUnit: 4, matchBrackets: true, autoCloseBrackets: true, lineWrapping: false, inputStyle: 'contenteditable',
+  extraKeys: {'Ctrl-Enter': () => doRender(), 'Cmd-Enter': () => doRender(), 'Ctrl-S': () => save(), 'Cmd-S': () => save()}});
+let paramTimer;
+cm.on('change', () => {
+  S.dirty = true; if (S.name) store.set('draft:' + S.name, cm.getValue());
+  clearTimeout(paramTimer); paramTimer = setTimeout(buildParams, 600);
+  if (errLine != null) { cm.removeLineClass(errLine, 'background', 'cm-err-line'); errLine = null; }
+});
+'; { } [ ] ( ) = < > " , . $ # * / - + % ! & |'.split(' ').forEach(k => {
+  const b = document.createElement('button'); b.textContent = k;
+  b.onmousedown = e => e.preventDefault();
+  b.onclick = () => { cm.replaceSelection(k); cm.focus(); };
+  $('keys').appendChild(b);
+});
+['⇥', '↶', '↷'].forEach((k, i) => {
+  const b = document.createElement('button'); b.textContent = k; b.onmousedown = e => e.preventDefault();
+  b.onclick = () => { [() => cm.replaceSelection('    '), () => cm.undo(), () => cm.redo()][i](); cm.focus(); };
+  $('keys').appendChild(b);
+});
+let errLine = null;
+function gotoLine(n) {
+  showTab('code');
+  setTimeout(() => {
+    cm.refresh(); cm.setCursor({line: n - 1, ch: 0}); cm.scrollIntoView({line: n - 1, ch: 0}, 120);
+    if (errLine != null) cm.removeLineClass(errLine, 'background', 'cm-err-line');
+    errLine = n - 1; cm.addLineClass(errLine, 'background', 'cm-err-line'); cm.focus();
+  }, 30);
+}
+
+// ------------------------------------------------------------------ separadores
+function showTab(t) {
+  document.querySelectorAll('nav.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+  document.querySelectorAll('.pane').forEach(p => p.classList.toggle('on', p.id === 'pane-' + t));
+  if (t === 'code') setTimeout(() => cm.refresh(), 10);
+  if (t === 'proj') loadList();
+  if (t === '3d' || window.innerWidth >= 900) setTimeout(resize3d, 10);
+}
+$('tabs').onclick = e => { const b = e.target.closest('button'); if (b) showTab(b.dataset.tab); };
+const isWide = () => window.innerWidth >= 900;
+
+// ------------------------------------------------------------------ parâmetros (Customizer)
+function parseLiteral(s) {
+  s = s.trim();
+  if (/^-?(\d+\.?\d*|\.\d+)(e-?\d+)?$/i.test(s)) return {type: 'number', v: parseFloat(s)};
+  if (s === 'true' || s === 'false') return {type: 'bool', v: s === 'true'};
+  if (/^"(?:[^"\\]|\\.)*"$/.test(s)) return {type: 'string', v: JSON.parse(s)};
+  if (/^\[[\d\s.,\-e]*\]$/i.test(s)) { try { return {type: 'vector', v: JSON.parse(s)}; } catch (e) {} }
+  return null;
+}
+function parseParams(code) {
+  const out = []; let depth = 0, group = '', hidden = false, desc = '', inBlock = false;
+  for (const raw of code.split('\n')) {
+    const t = raw.trim();
+    if (inBlock) { if (t.includes('*/')) inBlock = false; continue; }
+    if (depth === 0) {
+      const g = t.match(/^\/\*\s*\[([^\]]+)\]\s*\*\/$/);
+      if (g) { group = g[1].trim(); hidden = /^hidden$/i.test(group); desc = ''; continue; }
+      if (/^(module|function)\b/.test(t)) break;
+      if (/^\/\*/.test(t) && !t.includes('*/')) { inBlock = true; continue; }
+      const c = t.match(/^\/\/\s*(.*)$/);
+      if (c) { desc = c[1]; continue; }
+      const m = t.match(/^([A-Za-z_]\w*)\s*=\s*(.+?)\s*;\s*(?:\/\/\s*(.*))?$/);
+      if (m && !hidden) {
+        const lit = parseLiteral(m[2]);
+        if (lit) out.push({name: m[1], ...lit, def: lit.v, hint: (m[3] || '').trim(), desc, group});
+      }
+      if (t) desc = '';
+    }
+    const noStr = raw.replace(/"(?:[^"\\]|\\.)*"/g, '').replace(/\/\/.*$/, '');
+    for (const ch of noStr) { if (ch === '{') depth++; else if (ch === '}') depth = Math.max(0, depth - 1); }
+  }
+  return out;
+}
+function widgetSpec(p) {
+  const h = p.hint.match(/^\[(.*)\]/); if (!h) return {kind: p.type};
+  const body = h[1].trim();
+  if (p.type === 'number' && /^-?[\d.]+(\s*:\s*-?[\d.]+){1,2}$/.test(body)) {
+    const n = body.split(':').map(Number);
+    return n.length === 2 ? {kind: 'range', min: n[0], max: n[1], step: Number.isInteger(n[0]) && Number.isInteger(n[1]) && Number.isInteger(p.def) ? 1 : 0.1}
+                          : {kind: 'range', min: n[0], step: n[1], max: n[2]};
+  }
+  if (p.type === 'number' && /^-?[\d.]+$/.test(body)) return {kind: 'number', step: Number(body)};
+  if (body.includes(',')) {
+    const opts = body.split(',').map(o => o.trim()).filter(Boolean).map(o => {
+      const [val, lab] = o.split(':'); const v = val.trim().replace(/^"|"$/g, '');
+      return {v: p.type === 'number' ? Number(v) : v, label: (lab ?? val).trim().replace(/^"|"$/g, '')};
+    });
+    return {kind: 'select', opts};
+  }
+  return {kind: p.type};
+}
+function buildParams() {
+  const defs = parseParams(cm.getValue()); S.defs = defs;
+  for (const k of Object.keys(S.params)) if (!defs.find(d => d.name === k)) delete S.params[k];
+  const box = $('params'); box.innerHTML = '';
+  if (!defs.length) { box.innerHTML = '<div class="empty">Sem parâmetros. Declara variáveis no topo do ficheiro, antes do primeiro <code>module</code>, por ex.:<br><br><code>largura = 40; // [10:150]</code><br><code>tipo = "A"; // [A, B, C]</code><br><code>furo = true;</code></div>'; updateBadge(); return; }
+  const top = document.createElement('div'); top.className = 'grid2';
+  const reset = document.createElement('button'); reset.textContent = '↺ Repor valores'; reset.onclick = () => { S.params = {}; saveParams(); buildParams(); };
+  const go = document.createElement('button'); go.className = 'primary'; go.textContent = '▶ Render'; go.onclick = () => doRender();
+  top.append(reset, go); box.appendChild(top);
+  let lastGroup = null;
+  for (const p of defs) {
+    if (p.group !== lastGroup && p.group) { const h = document.createElement('h3'); h.textContent = p.group; box.appendChild(h); }
+    lastGroup = p.group;
+    const cur = p.name in S.params ? S.params[p.name] : p.def;
+    const w = widgetSpec(p), el = document.createElement('div'); el.className = 'prm' + (p.name in S.params ? ' changed' : '');
+    el.innerHTML = `<label>${p.name}</label>${p.desc ? `<div class="desc">${esc(p.desc)}</div>` : ''}<div class="row"></div>`;
+    const row = el.querySelector('.row');
+    const set = v => { if (JSON.stringify(v) === JSON.stringify(p.def)) delete S.params[p.name]; else S.params[p.name] = v; el.classList.toggle('changed', p.name in S.params); saveParams(); updateBadge(); };
+    if (w.kind === 'range') {
+      const r = document.createElement('input'); r.type = 'range'; Object.assign(r, {min: w.min, max: w.max, step: w.step, value: cur});
+      const n = document.createElement('input'); n.type = 'number'; Object.assign(n, {step: w.step, value: cur}); n.inputMode = 'decimal';
+      r.oninput = () => { n.value = r.value; set(Number(r.value)); };
+      n.onchange = () => { r.value = n.value; set(Number(n.value)); };
+      row.append(r, n);
+    } else if (w.kind === 'number') {
+      const n = document.createElement('input'); n.type = 'number'; n.value = cur; n.step = w.step || 'any'; n.inputMode = 'decimal'; n.style.width = '100%';
+      n.onchange = () => set(Number(n.value)); row.append(n);
+    } else if (w.kind === 'bool') {
+      const c = document.createElement('input'); c.type = 'checkbox'; c.checked = !!cur; c.onchange = () => set(c.checked);
+      row.append(c, Object.assign(document.createElement('span'), {textContent: 'sim / não', className: 'desc'}));
+    } else if (w.kind === 'select') {
+      const s = document.createElement('select');
+      w.opts.forEach(o => { const op = document.createElement('option'); op.value = JSON.stringify(o.v); op.textContent = o.label; if (o.v === cur) op.selected = true; s.appendChild(op); });
+      s.onchange = () => set(JSON.parse(s.value)); row.append(s);
+    } else {
+      const i = document.createElement('input'); i.type = 'text'; i.value = p.type === 'vector' ? JSON.stringify(cur) : cur;
+      i.onchange = () => { if (p.type === 'vector') { try { set(JSON.parse(i.value)); i.style.borderColor = ''; } catch (e) { i.style.borderColor = 'var(--err)'; } } else set(i.value); };
+      row.append(i);
+    }
+    box.appendChild(el);
+  }
+  updateBadge();
+}
+function updateBadge() { const n = Object.keys(S.params).length; $('pbadge').textContent = n; $('pbadge').classList.toggle('on', n > 0); $('pbadge').style.background = 'var(--acc)'; $('pbadge').style.color = '#111'; }
+function saveParams() { if (S.name) store.set('params:' + S.name, JSON.stringify(S.params)); }
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+
+// ------------------------------------------------------------------ projetos
+function setName(n) { S.name = n; store.set('last', n); $('pname').innerHTML = esc(n) + (S.dirty ? ' <small>●</small>' : ''); $('bZip').href = `api/projects/${encodeURIComponent(n)}/zip`; }
+async function openProject(n) {
+  const j = await api(`api/projects/${encodeURIComponent(n)}`);
+  if (!j.code && j.code !== '') { alert('Não consegui abrir ' + n); return; }
+  const draft = store.get('draft:' + n);
+  let code = j.code;
+  if (draft != null && draft !== j.code && confirm(`"${n}" tem alterações por guardar neste telemóvel. Recuperar?`)) code = draft;
+  else store.del('draft:' + n);
+  S.dirty = false; setName(n); cm.setValue(code); cm.clearHistory(); S.dirty = code !== j.code;
+  try { S.params = JSON.parse(store.get('params:' + n) || '{}'); } catch (e) { S.params = {}; }
+  buildParams(); setName(n);
+  $('pfiles').textContent = j.files.length > 1 ? 'Ficheiros: ' + j.files.join(', ') : '';
+  clear3d('Carrega em ▶ Render'); $('dl').innerHTML = '';
+}
+async function save() {
+  if (!S.name) return;
+  const j = await post(`api/projects/${encodeURIComponent(S.name)}`, {code: cm.getValue()});
+  if (j.ok) { S.dirty = false; store.del('draft:' + S.name); setName(S.name); flash('Guardado'); } else alert(j.error || 'Erro ao guardar');
+}
+async function loadList() {
+  const items = await api('api/projects');
+  $('plist').innerHTML = items.length ? '' : '<div class="empty">Sem projetos.</div>';
+  for (const p of items) {
+    const d = document.createElement('div'); d.className = 'item' + (p.name === S.name ? ' cur' : '');
+    d.innerHTML = `<span class="n">${esc(p.name)}</span><small>${new Date(p.mtime * 1000).toLocaleString('pt-PT', {dateStyle: 'short', timeStyle: 'short'})}${p.files > 1 ? ' · ' + p.files + ' fich.' : ''}</small>`;
+    d.onclick = async () => { if (S.dirty) await save(); await openProject(p.name); showTab('code'); };
+    $('plist').appendChild(d);
+  }
+}
+$('bNew').onclick = async () => {
+  const n = prompt('Nome do novo projeto:', 'peca-' + new Date().toISOString().slice(0, 10)); if (!n) return;
+  if (S.dirty) await save();
+  const j = await post(`api/projects/${encodeURIComponent(n)}`, {code: DEFAULT_CODE});
+  if (j.ok) { store.del('params:' + j.name); await openProject(j.name); showTab('code'); }
+};
+$('bRename').onclick = async () => {
+  const n = prompt('Novo nome:', S.name); if (!n || n === S.name) return;
+  await save();
+  const j = await post(`api/projects/${encodeURIComponent(S.name)}/rename`, {to: n});
+  if (j.ok) { store.set('params:' + j.name, JSON.stringify(S.params)); setName(j.name); loadList(); } else alert(j.error);
+};
+$('bDel').onclick = async () => {
+  if (!confirm(`Apagar o projeto "${S.name}"? Não dá para desfazer.`)) return;
+  await api(`api/projects/${encodeURIComponent(S.name)}`, {method: 'DELETE'}); store.del('draft:' + S.name); store.del('params:' + S.name);
+  const items = await api('api/projects');
+  if (items.length) await openProject(items[0].name); else await bootstrap(); loadList();
+};
+$('bImport').onclick = () => $('fImport').click();
+$('bUpload').onclick = () => $('fImport').click();
+$('fImport').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return; e.target.value = '';
+  if (!/\.(scad|zip)$/i.test(f.name)) { alert('Escolhe um ficheiro .scad ou .zip'); return; }
+  if (S.dirty) await save();
+  const fd = new FormData(); fd.append('file', f);
+  const j = await api('api/import', {method: 'POST', body: fd});
+  if (j.ok) { store.del('draft:' + j.name); store.del('params:' + j.name); await openProject(j.name); showTab('code'); } else alert(j.error || 'Falhou a importação');
+};
+$('bAux').onclick = () => $('fAux').click();
+$('fAux').onchange = async e => {
+  if (!e.target.files.length) return; const fd = new FormData();
+  [...e.target.files].forEach(f => fd.append('file', f)); e.target.value = '';
+  const j = await api(`api/projects/${encodeURIComponent(S.name)}/files`, {method: 'POST', body: fd});
+  if (j.ok) { flash('Adicionado: ' + j.files.join(', ')); openProject(S.name); }
+};
+function flash(t) { const h = $('pname'), o = h.innerHTML; h.innerHTML = '✔ ' + esc(t); setTimeout(() => setName(S.name), 1500); }
+
+// ------------------------------------------------------------------ render
+let rendering = false;
+async function doRender(fmt = 'stl', download = false) {
+  if (rendering || !S.name) return; rendering = true;
+  $('bRender').disabled = true; $('busy').classList.add('on'); $('busyTxt').textContent = fmt === 'stl' ? 'A renderizar…' : `A gerar ${fmt.toUpperCase()}…`;
+  if (!isWide() && !download) showTab('3d');
+  const t0 = performance.now();
+  try {
+    let j = await post('api/render', {name: S.name, code: cm.getValue(), params: S.params, format: fmt});
+    S.dirty = false; store.del('draft:' + S.name); setName(S.name);
+    if (!j.ok && fmt === 'stl' && /not a 3D object|top level object is a 2D object/i.test(j.log || '')) {
+      $('busyTxt').textContent = 'Modelo 2D — a gerar SVG…';
+      j = await post('api/render', {name: S.name, params: S.params, format: 'svg'}); j.is2d = true;
+    }
+    showConsole(j, (performance.now() - t0) / 1000);
+    if (j.ok) {
+      if (download) { location.href = j.file + '&dl=1'; }
+      else if (j.is2d) show2d(j); else await load3d(j);
+      if (!download) buildDownloads(j.is2d);
+    } else { if (!isWide()) showTab('console'); clear3d('❌ Erro — vê a Consola'); }
+  } catch (e) {
+    showConsole({ok: false, log: String(e), messages: []}); showTab('console');
+  } finally { rendering = false; $('bRender').disabled = false; $('busy').classList.remove('on'); }
+}
+function showConsole(j, wall) {
+  const c = $('console'); c.innerHTML = '';
+  const st = document.createElement('div'); st.className = 'status ' + (j.ok ? 'ok' : 'err');
+  st.textContent = j.ok ? `✔ Render OK em ${j.seconds}s${j.is2d ? ' (2D → SVG)' : ''} · ${(j.size / 1024).toFixed(0)} KB` : (j.busy ? '⏳ Ocupado' : '✖ Falhou');
+  c.appendChild(st);
+  const errs = (j.messages || []).filter(m => m.type === 'ERROR').length, warns = (j.messages || []).filter(m => m.type === 'WARNING').length;
+  $('ebadge').textContent = errs || warns; $('ebadge').classList.toggle('on', errs + warns > 0); $('ebadge').style.background = errs ? 'var(--err)' : 'var(--warn)';
+  for (const m of j.messages || []) {
+    const d = document.createElement('div'); d.className = 'msg ' + m.type + (m.line && m.main ? ' click' : '');
+    d.innerHTML = `<b>${m.type}</b>${m.line ? ` <span class="ln">linha ${m.line}${m.main ? '' : ' (outro ficheiro)'}</span>` : ''}<br>${esc(m.text)}`;
+    if (m.line && m.main) d.onclick = () => gotoLine(m.line);
+    c.appendChild(d);
+  }
+  if (!(j.messages || []).length && !j.ok) { const d = document.createElement('div'); d.className = 'msg ERROR'; d.textContent = j.log || 'Erro desconhecido'; c.appendChild(d); }
+  const det = document.createElement('details'); det.className = 'raw';
+  det.innerHTML = `<summary>Saída completa do OpenSCAD</summary><pre>${esc(j.log || '')}</pre>${j.cmd ? `<pre>openscad ${esc(j.cmd)}</pre>` : ''}`;
+  c.appendChild(det);
+  const firstErr = (j.messages || []).find(m => m.type === 'ERROR' && m.line && m.main);
+  if (!j.ok && firstErr) gotoLine(firstErr.line), showTab(isWide() ? 'code' : 'console');
+}
+function buildDownloads(is2d) {
+  const box = $('dl'); box.innerHTML = '';
+  const add = (label, fmt) => { const b = document.createElement('button'); b.textContent = '⬇ ' + label; b.onclick = () => doRender(fmt, true); box.appendChild(b); };
+  if (is2d) { add('SVG', 'svg'); add('DXF', 'dxf'); }
+  else {
+    add('STL', 'stl'); add('3MF', '3mf');
+    const b = document.createElement('button'); b.className = 'primary'; b.textContent = '🔪 Fatiar';
+    b.onclick = async () => {
+      b.disabled = true; b.textContent = 'A enviar…';
+      const j = await post('api/to-slicer', {name: S.name});
+      b.disabled = false; b.textContent = '🔪 Fatiar';
+      if (j.ok) location.href = j.url; else alert(j.error);
+    };
+    box.appendChild(b);
+  }
+}
+$('bRender').onclick = () => doRender();
+$('bSave').onclick = () => save();
+window.addEventListener('beforeunload', () => { if (S.dirty && S.name) store.set('draft:' + S.name, cm.getValue()); });
+
+// ------------------------------------------------------------------ arranque
+async function bootstrap() {
+  const items = await api('api/projects');
+  const last = store.get('last');
+  if (items.find(p => p.name === last)) return openProject(last);
+  if (items.length) return openProject(items[0].name);
+  const j = await post('api/projects/exemplo-caixa', {code: DEFAULT_CODE});
+  return openProject(j.name);
+}
+api('api/info').then(i => $('info').innerHTML = `OpenSCAD ${esc(i.version)} · motor ${i.manifold || i.enable_manifold ? '<b style="color:var(--ok)">Manifold (rápido)</b>' : 'CGAL'} · limite ${i.timeout}s<br>Bibliotecas: ${esc(i.libraries.join(', ') || '—')} (ex.: <code>include &lt;BOSL2/std.scad&gt;</code>)`);
+bootstrap();
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from './static/vendor/OrbitControls.js';
+import {STLLoader} from './static/vendor/STLLoader.js';
+
+const box = document.getElementById('viewer');
+const renderer = new THREE.WebGLRenderer({antialias: true, alpha: true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+box.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+THREE.Object3D.DEFAULT_UP.set(0, 0, 1);
+const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 100000); camera.up.set(0, 0, 1);
+const controls = new OrbitControls(camera, renderer.domElement); controls.enableDamping = true;
+scene.add(new THREE.HemisphereLight(0xffffff, 0x444455, 1.6));
+const sun = new THREE.DirectionalLight(0xffffff, 1.8); scene.add(sun);
+let grid, axes, mesh, edges, wire = false;
+const mat = new THREE.MeshStandardMaterial({color: 0xf9d72c, metalness: 0.05, roughness: 0.55, flatShading: false});
+
+function resize() {
+  const w = box.clientWidth, h = box.clientHeight; if (!w || !h) return;
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(box);
+(function loop() { requestAnimationFrame(loop); controls.update(); sun.position.copy(camera.position); renderer.render(scene, camera); })();
+
+function fit(top = false) {
+  if (!mesh) return;
+  const bb = new THREE.Box3().setFromObject(mesh), c = bb.getCenter(new THREE.Vector3()), s = bb.getSize(new THREE.Vector3());
+  const r = Math.max(s.x, s.y, s.z) || 10, d = r / (2 * Math.tan(camera.fov * Math.PI / 360)) * 1.9;
+  controls.target.copy(c);
+  camera.position.copy(c).add(top ? new THREE.Vector3(0, -0.001, 1).multiplyScalar(d) : new THREE.Vector3(0.9, -1.3, 0.9).normalize().multiplyScalar(d));
+  camera.near = d / 1000; camera.far = d * 100; camera.updateProjectionMatrix();
+}
+window.resize3d = resize;
+window.clear3d = msg => {
+  if (mesh) { scene.remove(mesh); mesh.geometry.dispose(); mesh = null; }
+  if (edges) { scene.remove(edges); edges = null; }
+  document.getElementById('svg2d').style.display = 'none';
+  document.getElementById('hud').textContent = msg;
+};
+window.show2d = j => {
+  clear3d('2D · ' + j.seconds + 's');
+  const img = document.getElementById('svg2d'); img.src = j.file; img.style.display = 'block';
+};
+window.load3d = async j => {
+  const buf = await (await fetch(j.file)).arrayBuffer();
+  const geo = new STLLoader().parse(buf); geo.computeVertexNormals();
+  clear3d('');
+  mesh = new THREE.Mesh(geo, mat); scene.add(mesh);
+  edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 30), new THREE.LineBasicMaterial({color: 0x222222, transparent: true, opacity: 0.35}));
+  scene.add(edges);
+  geo.computeBoundingBox(); const bb = geo.boundingBox, s = bb.getSize(new THREE.Vector3());
+  const span = Math.max(s.x, s.y, 20), step = span > 400 ? 50 : span > 100 ? 10 : 5, size = Math.ceil(span * 1.6 / step) * step;
+  if (grid) scene.remove(grid);
+  grid = new THREE.GridHelper(size, size / step, 0x556070, 0x333a44); grid.rotation.x = Math.PI / 2;
+  grid.position.set((bb.min.x + bb.max.x) / 2, (bb.min.y + bb.max.y) / 2, Math.min(0, bb.min.z)); scene.add(grid);
+  if (axes) scene.remove(axes); axes = new THREE.AxesHelper(Math.max(10, span * 0.25)); scene.add(axes);
+  const f = v => (Math.round(v * 100) / 100).toString().replace('.', ',');
+  document.getElementById('hud').innerHTML = `X ${f(s.x)} × Y ${f(s.y)} × Z ${f(s.z)} mm<br>${(geo.attributes.position.count / 3).toLocaleString('pt-PT')} triângulos · ${j.seconds}s · grelha ${step} mm`;
+  mesh.material.wireframe = wire; resize(); fit();
+};
+document.getElementById('vFit').onclick = () => fit();
+document.getElementById('vTop').onclick = () => fit(true);
+document.getElementById('vWire').onclick = () => { wire = !wire; if (mesh) mesh.material.wireframe = wire; };
+</script>
+</body>
+</html>
