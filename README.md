@@ -15,6 +15,11 @@ Workflow: write code → **▶ Render** → **🔪 Slice** → pick printer, qua
 
 > The user interface is in Portuguese (pt-PT).
 
+> [!WARNING]
+> **Use at your own risk.** This is a quick weekend project, built to solve one specific problem: designing an STL and slicing it using only a phone, without a computer. It works on my printers, but it has not been tested beyond that. Check the G-code before printing, especially the start G-code and bed size.
+>
+> Built with the help of [Claude](https://claude.ai) (Anthropic), which wrote most of the code from my requirements and testing.
+
 ## Features
 
 **OpenSCAD Web**

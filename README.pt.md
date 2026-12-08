@@ -13,6 +13,11 @@ Dois contentores Docker que funcionam em conjunto:
 
 Fluxo: escreves o código → **▶ Render** → **🔪 Fatiar** → escolhes impressora, qualidade e filamento → **Fatiar** → **📡 Enviar** ou **▶ Enviar e imprimir**.
 
+> [!WARNING]
+> **Usa por tua conta e risco.** É um projeto feito à pressa para resolver um problema concreto: desenhar um STL e fatiá-lo usando só o telemóvel, sem computador. Funciona nas minhas impressoras, mas não foi testado além disso. Confirma o G-code antes de imprimir, sobretudo o G-code inicial e o tamanho da mesa.
+>
+> Feito com a ajuda do [Claude](https://claude.ai) (Anthropic), que escreveu a maior parte do código a partir dos meus requisitos e testes.
+
 ## Funcionalidades
 
 **OpenSCAD Web**
