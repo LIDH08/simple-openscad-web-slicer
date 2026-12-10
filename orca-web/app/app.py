@@ -455,7 +455,12 @@ def slice_model():
         sc = 100
     if sc != 100 and 1 <= sc <= 1000:
         cmd += ["--scale", f"{sc / 100:g}"]
-    for k, v in build_overrides(o, pmeta).items():
+    # O tipo de placa (curr_bed_type) é do projeto, não de um perfil: sem isto o Orca usa "Cool Plate" (35 °C)
+    bed_type = pmeta.get("summary", {}).get("curr_bed_type")
+    ov = build_overrides(o, pmeta)
+    if bed_type and "curr_bed_type" not in ov:
+        cmd.append(f"--curr-bed-type={bed_type}")
+    for k, v in ov.items():
         cmd.append(f"--{k.replace('_', '-')}={v}")
     cmd += ["--slice", "0", "--outputdir", str(work), "--export-3mf", str(out3mf)]
     cmd += [str(MODELS / f"{meta['id']}{meta['ext']}")] * copies
@@ -497,7 +502,18 @@ def slice_model():
         res = {"ok": ok, "seconds": round(time.time() - t0, 1), "log": log.strip() or f"código de saída {proc.returncode}",
                "cmd": " ".join(shlex.quote(c) for c in cmd)}
         if ok:
-            res.update({"gcode": out.name, "stats": parse_gcode_stats(out), "can_send": can_send(pr),
+            st = parse_gcode_stats(out)
+            want_bed = str(int(float(o["bed_temperature"]))) if str(o.get("bed_temperature") or "").strip() else \
+                pmeta.get("summary", {}).get("bed_temperature")
+            want_noz = str(int(float(o["temperature"]))) if str(o.get("temperature") or "").strip() else \
+                pmeta.get("summary", {}).get("nozzle_temperature")
+            warn = []
+            if want_bed and st.get("bed") and st["bed"] != want_bed:
+                warn.append(f"Mesa a {st['bed']} °C no G-code, mas o perfil pede {want_bed} °C.")
+            if want_noz and st.get("temp") and st["temp"] != want_noz:
+                warn.append(f"Bico a {st['temp']} °C no G-code, mas o perfil pede {want_noz} °C.")
+            st["warnings"] = warn
+            res.update({"gcode": out.name, "stats": st, "can_send": can_send(pr),
                         "printer": b.get("printer") or pmeta.get("printer"), "printer_type": pr.get("type")})
         return jsonify(res)
     finally:
