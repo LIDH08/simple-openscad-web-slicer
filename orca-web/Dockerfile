@@ -41,18 +41,29 @@ RUN set -e; cd /opt; curl -fsSL "$(cat orca_url)" -o orca.AppImage; \
     echo "squashfs em $OFF"; unsquashfs -q -o "$OFF" -d /opt/orca orca.AppImage; rm orca.AppImage; \
     chmod +x /opt/orca/AppRun; ln -s /opt/orca/AppRun /usr/local/bin/orca-slicer; ls /opt/orca | head
 
-# Listas oficiais de definições (impressora / processo / filamento), tiradas do código do OrcaSlicer desta versão
-RUN set -e; cd /opt; curl -fsSL "https://raw.githubusercontent.com/SoftFever/OrcaSlicer/$(cat orca_tag)/src/libslic3r/Preset.cpp" -o Preset.cpp; \
+# Listas oficiais de definições, tiradas do código do OrcaSlicer desta versão:
+#   impressora = s_Preset_printer_options + s_Preset_machine_limits_options + extruder_option_keys (PrintConfig.cpp)
+#   processo   = s_Preset_print_options;  filamento = s_Preset_filament_options
+RUN set -e; cd /opt; T=$(cat orca_tag); R=https://raw.githubusercontent.com/SoftFever/OrcaSlicer/$T/src/libslic3r; \
+    curl -fsSL "$R/Preset.cpp" -o Preset.cpp; curl -fsSL "$R/PrintConfig.cpp" -o PrintConfig.cpp; \
     python3 - <<'EOF'
 import json, re
-src = open("/opt/Preset.cpp", encoding="utf-8", errors="replace").read()
-out = {}
-for kind, var in (("process", "s_Preset_print_options"), ("filament", "s_Preset_filament_options"), ("machine", "s_Preset_printer_options")):
-    m = re.search(var + r"\s*\{(.*?)\};", src, re.S)
+pre = open("/opt/Preset.cpp", encoding="utf-8", errors="replace").read()
+pc = open("/opt/PrintConfig.cpp", encoding="utf-8", errors="replace").read()
+def vec(src, var, required=True):
+    m = re.search(re.escape(var) + r"\s*(?:=\s*)?\{(.*?)\};", src, re.S)
     if not m:
-        raise SystemExit("Não encontrei " + var + " no Preset.cpp")
-    out[kind] = sorted(set(re.findall(r'"([a-z0-9_]+)"', m.group(1))))
-    print(kind, len(out[kind]), "definições")
+        if required:
+            raise SystemExit("Não encontrei " + var)
+        print("aviso: não encontrei", var); return []
+    return re.findall(r'"([a-z0-9_]+)"', m.group(1))
+out = {"process": vec(pre, "s_Preset_print_options"), "filament": vec(pre, "s_Preset_filament_options"),
+       "machine": vec(pre, "s_Preset_printer_options") + vec(pre, "s_Preset_machine_limits_options", False)
+                  + vec(pc, "m_extruder_option_keys", False) + vec(pc, "m_extruder_retract_keys", False)}
+out = {k: sorted(set(v)) for k, v in out.items()}
+for k, v in out.items(): print(k, len(v), "definições")
+for k in ("retraction_length", "retraction_speed", "wipe", "z_hop", "machine_max_acceleration_x"):
+    print(k, "->", [g for g, v in out.items() if k in v] or "NENHUMA")
 json.dump(out, open("/opt/orca_keys.json", "w"))
 EOF
 

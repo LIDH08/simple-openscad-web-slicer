@@ -509,10 +509,14 @@ function renderResult(j) {
       <div class="stat"><b>${esc(s.temp || '?')}° / ${esc(s.bed || '?')}°</b><span>${esc(s.filament_type || '')} · enchimento ${esc(s.fill || '?')}</span></div>
     </div>
     ${(s.warnings || []).map(w => `<div class="err" style="margin-bottom:6px"><b>⚠ ${esc(w)}</b> Não imprimas sem verificar.</div>`).join('')}
+    ${s.diffs == null ? '<div class="wrn" style="margin-bottom:6px">Não deu para comparar com o perfil (perfil importado antes desta versão: volta a importá-lo).</div>'
+      : s.diffs.length ? `<div class="err" style="margin-bottom:6px"><b>⚠ ${s.diffs.length} definições não ficaram iguais às do perfil importado.</b> Não imprimas sem verificar.
+        <details><summary>Ver diferenças</summary><div class="gstart">${s.diffs.map(d => `<div>${esc(d.key)}: perfil <b>${esc(d.profile)}</b> → G-code <b class="miss">${esc(d.gcode)}</b></div>`).join('')}</div></details></div>`
+      : '<div class="okc" style="margin-bottom:6px"><b>✔ Todas as definições iguais às do perfil importado</b> (fora as que alteraste aqui).</div>'}
     <div style="margin-bottom:10px">${chk.head}<details><summary>G-code inicial (o que a impressora faz antes da 1.ª camada)</summary><div class="gstart">${chk.html}</div></details></div>
     <div class="actions">
       <a class="btn" href="gcode/${encodeURIComponent(j.gcode)}?dl=1">⬇ G-code (${pt((s.size / 1048576).toFixed(1))} MB)</a>
-      ${j.can_send ? `<button id="bSend">📡 Enviar</button><button class="go" id="bPrint" ${busy || chk.missing.length || (s.warnings || []).length ? 'disabled' : ''}>▶ Enviar e imprimir</button>` : '<span class="muted">Envio direto: configura esta impressora no printers.json</span>'}
+      ${j.can_send ? `<button id="bSend">📡 Enviar</button><button class="go" id="bPrint" ${busy || chk.missing.length || (s.warnings || []).length || (s.diffs || []).length ? 'disabled' : ''}>▶ Enviar e imprimir</button>` : '<span class="muted">Envio direto: configura esta impressora no printers.json</span>'}
     </div>
     ${busy ? '<div class="wrn" style="margin-top:6px">A impressora está ocupada: podes enviar, mas não arrancar.</div>' : ''}
     <div class="muted" id="sendRes" style="margin-top:8px"></div>

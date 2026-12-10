@@ -125,6 +125,8 @@ def split_config(cfg):
                 parts[kind][k] = v
                 placed = True
         if not placed:
+            # Não está em nenhuma lista conhecida: vai para a impressora em vez de se perder
+            parts["machine"][k] = v
             unknown.append(k)
     return parts, unknown
 
@@ -184,6 +186,39 @@ def store_model(filename, data):
     (MODELS / f"{mid}.json").write_text(json.dumps(meta))
     cleanup()
     return meta
+
+
+# Diferenças que não interessam (identidade, AMS, torre de limpeza, miniaturas…)
+NOISE = SKIP | {"printer_settings_id", "print_settings_id", "filament_settings_id", "filament_ids", "thumbnails",
+                "extruder_ams_count", "extruder_nozzle_stats", "flush_volumes_vector", "flush_volumes_matrix",
+                "different_settings_to_system", "inherits_group", "print_compatible_printers", "wipe_tower_x",
+                "wipe_tower_y", "default_filament_profile", "default_print_profile", "filament_multi_colour",
+                "filament_plugin_config_overrides", "filament_colour", "printer_model", "printer_variant"}
+
+
+def norm(v):
+    return re.sub(r"\s*,\s*", ",", unq(v)).strip()
+
+
+def compare_with_source(profile_dir_, gcode_path, overridden):
+    """Lista as definições do perfil importado que não chegaram iguais ao G-code fatiado."""
+    src = profile_dir_ / "source.json"
+    if not src.exists():
+        return None
+    want = json.loads(src.read_text())
+    got, _ = read_config_block(gcode_path)
+    if not got:
+        return None
+    diffs = []
+    for k, v in want.items():
+        if k in NOISE or k in overridden or k not in got:
+            continue
+        a_, b_ = norm(v).split(","), norm(got[k]).split(",")
+        if a_ == b_ or (len(set(a_)) == 1 and len(set(b_)) == 1 and a_[0] == b_[0]):
+            continue
+        if True:
+            diffs.append({"key": k, "profile": unq(v)[:80], "gcode": unq(got[k])[:80]})
+    return diffs
 
 
 def parse_gcode_stats(path):
@@ -303,6 +338,7 @@ def import_profile():
             "bed": bed_size(cfg.get("printable_area", "")), "start_gcode": cfg.get("machine_start_gcode", ""),
             "counts": {k: len(v) for k, v in parts.items()}, "unknown": unknown}
     (d / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1))
+    (d / "source.json").write_text(json.dumps(cfg, ensure_ascii=False))
     return jsonify({"ok": True, **meta})
 
 
@@ -513,6 +549,8 @@ def slice_model():
             if want_noz and st.get("temp") and st["temp"] != want_noz:
                 warn.append(f"Bico a {st['temp']} °C no G-code, mas o perfil pede {want_noz} °C.")
             st["warnings"] = warn
+            over = set(ov) | {"curr_bed_type"}
+            st["diffs"] = compare_with_source(pd, out, over)
             res.update({"gcode": out.name, "stats": st, "can_send": can_send(pr),
                         "printer": b.get("printer") or pmeta.get("printer"), "printer_type": pr.get("type")})
         return jsonify(res)
