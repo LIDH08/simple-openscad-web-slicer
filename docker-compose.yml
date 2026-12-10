@@ -1,4 +1,4 @@
-# OpenSCAD Web (porta 8096) + Slicer Web (porta 8097)
+# OpenSCAD Web (8096) + Slicer Web / PrusaSlicer (8097) + Orca Web / OrcaSlicer (8098)
 # Install:  cd /opt/simple-openscad-web-slicer && docker compose up -d --build
 x-auth: &auth
   APP_USER: admin
@@ -15,8 +15,10 @@ services:
     environment:
       <<: *auth
       RENDER_TIMEOUT: "600"
-      SLICER_URL: http://slicer-web:8097
-      SLICER_PUBLIC_URL: ""         # vazio = mesmo IP que usas para o OpenSCAD, porta 8097
+      # Botão "Fatiar": orca-web (OrcaSlicer, 8098) ou slicer-web (PrusaSlicer, 8097)
+      SLICER_URL: http://orca-web:8098
+      SLICER_PUBLIC_PORT: "8098"
+      SLICER_PUBLIC_URL: ""         # vazio = mesmo IP que usas para o OpenSCAD, com a porta acima
     volumes: ["./data/openscad:/data"]
     cpus: "3"
     mem_limit: 3g
@@ -34,3 +36,18 @@ services:
     volumes: ["./data/slicer:/data"] # perfis em data/slicer/profiles, impressoras em data/slicer/printers.json
     cpus: "3"
     mem_limit: 3g
+
+  orca-web:
+    build: ./orca-web
+    image: orca-web:local
+    container_name: orca-web
+    restart: unless-stopped
+    ports: ["8098:8098"]
+    environment:
+      <<: *auth
+      SLICE_TIMEOUT: "1200"
+      KEEP_DAYS: "14"
+    volumes: ["./data/orca:/data"]   # perfis importados, impressoras em data/orca/printers.json
+    shm_size: "512m"
+    cpus: "3"
+    mem_limit: 4g

@@ -334,7 +334,8 @@ def download_zip(name):
 
 
 SLICER_URL = os.environ.get("SLICER_URL", "").rstrip("/")          # interno, ex.: http://slicer-web:8097
-SLICER_PUBLIC = os.environ.get("SLICER_PUBLIC_URL", "").rstrip("/")  # o que o telemóvel abre; vazio = mesmo IP, porta 8097
+SLICER_PUBLIC = os.environ.get("SLICER_PUBLIC_URL", "").rstrip("/")  # o que o telemóvel abre; vazio = mesmo IP, porta abaixo
+SLICER_PUBLIC_PORT = os.environ.get("SLICER_PUBLIC_PORT", "8097")
 
 
 @app.post("/api/to-slicer")
@@ -358,7 +359,7 @@ def to_slicer():
             j = json.loads(r.read())
     except Exception as e:  # noqa: BLE001
         return jsonify({"ok": False, "error": f"Slicer indisponível: {e}"}), 502
-    public = SLICER_PUBLIC or f"{request.scheme}://{request.host.split(':')[0]}:8097"
+    public = SLICER_PUBLIC or f"{request.scheme}://{request.host.split(':')[0]}:{SLICER_PUBLIC_PORT}"
     back = request.host_url.rstrip("/")
     return jsonify({"ok": True, "url": f"{public}/?model={j['id']}&from={urllib.parse.quote(back)}"})
 

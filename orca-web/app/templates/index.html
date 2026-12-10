@@ -1,0 +1,564 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16181d">
+<title>Orca Web</title>
+<script type="importmap">{"imports":{"three":"./static/vendor/three.module.min.js"}}</script>
+<style>
+:root{--bg:#14161b;--panel:#1d2027;--panel2:#252932;--line:#2e333d;--fg:#e8e8e8;--mut:#9aa0aa;--acc:#29b6f6;--acc2:#0d3a52;--ok:#4caf50;--err:#ef5350;--warn:#ffb300}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.4 system-ui,-apple-system,Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:8px;align-items:center;padding:8px 10px;background:var(--panel);border-bottom:1px solid var(--line)}
+header b{flex:1;font-size:16px}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:20px;background:var(--panel2);font-size:13px;color:var(--mut);white-space:nowrap;cursor:pointer}
+.chip .dot{width:9px;height:9px;border-radius:50%;background:var(--mut)}
+button,.btn{background:var(--panel2);color:var(--fg);border:1px solid var(--line);border-radius:9px;padding:9px 13px;font:inherit;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+button:active{transform:scale(.97)}
+button.primary{background:var(--acc);border-color:var(--acc);color:#061018;font-weight:700}
+button.go{background:var(--ok);border-color:var(--ok);color:#fff;font-weight:700}
+button:disabled{opacity:.45}
+.wrap{display:flex;flex-direction:column;gap:10px;padding:10px 10px 90px;max-width:1300px;margin:auto}
+@media(min-width:900px){.wrap{display:grid;grid-template-columns:420px 1fr;align-items:start}.side{max-height:calc(100vh - 140px);overflow:auto}.view{position:sticky;top:60px}}
+.side{display:flex;flex-direction:column;gap:10px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px}
+.card h2{margin:0 0 10px;font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut);display:flex;justify-content:space-between;align-items:center}
+.card h2 .def{text-transform:none;letter-spacing:0;font-size:12px}
+.row{display:flex;align-items:center;gap:10px;min-height:40px;padding:4px 0}
+.row+.row{border-top:1px solid #ffffff08}
+.row .lab{flex:1;min-width:0}
+.row .lab small{display:block;color:var(--mut);font-size:12px}
+.row.changed .lab::after{content:"●";color:var(--acc);font-size:10px;margin-left:6px;vertical-align:middle}
+.pills{display:flex;gap:6px;flex-wrap:wrap}
+.pills.scroll{flex-wrap:nowrap;overflow-x:auto;padding-bottom:2px}
+.pill{padding:8px 12px;border-radius:9px;background:var(--panel2);border:1px solid var(--line);font-size:14px;cursor:pointer;white-space:nowrap;text-align:center}
+.pill small{display:block;font-size:11px;color:var(--mut)}
+.pill.on{background:var(--acc2);border-color:var(--acc);color:#fff}
+.pill.on small{color:#bfe6fb}
+.seg{display:flex;background:var(--panel2);border-radius:9px;padding:3px;gap:3px}
+.seg .pill{flex:1;border:0;background:none;padding:7px 6px}
+.seg .pill.on{background:var(--acc);color:#061018;font-weight:600}
+.step{display:flex;align-items:center;background:var(--panel2);border-radius:9px;border:1px solid var(--line)}
+.step button{border:0;background:none;padding:6px 12px;font-size:18px;border-radius:9px}
+.step span{min-width:34px;text-align:center;font-weight:600;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--acc);height:28px}
+.big{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;min-width:58px;text-align:right}
+select,input[type=number],input[type=text],textarea{background:#101217;color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit}
+input[type=number]{width:84px;text-align:center}
+textarea{width:100%;font:13px ui-monospace,monospace;min-height:64px}
+details>summary{cursor:pointer;color:var(--mut);list-style:none;padding:4px 0}
+details>summary::before{content:"▸ "}details[open]>summary::before{content:"▾ "}
+.model{display:flex;gap:8px;align-items:center}
+.model .n{flex:1;font-weight:600;word-break:break-all}
+.muted{color:var(--mut);font-size:13px}
+.err{color:var(--err)}.okc{color:var(--ok)}.wrn{color:var(--warn)}
+#viewer{position:relative;height:56vh;min-height:300px;border-radius:14px;overflow:hidden;background:radial-gradient(#262b34,#121418);border:1px solid var(--line)}
+#viewer canvas{display:block;width:100%;height:100%;touch-action:none}
+.hud{position:absolute;left:10px;top:8px;font-size:13px;color:var(--mut);text-shadow:0 1px 2px #000;pointer-events:none}
+.vtools{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:6px}
+.vtools button{padding:6px 10px;font-size:13px;background:#000a}
+.layer{position:absolute;left:10px;right:10px;bottom:8px;display:none;align-items:center;gap:8px;background:#000a;padding:6px 10px;border-radius:9px;font-size:13px}
+.layer.on{display:flex}
+#busy{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:#000b;font-size:17px;z-index:4}
+#busy.on{display:flex}
+.spin{width:26px;height:26px;border:3px solid #fff3;border-top-color:var(--acc);border-radius:50%;animation:r 1s linear infinite;margin-right:10px}
+@keyframes r{to{transform:rotate(360deg)}}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:4px 0 12px}
+.stat{background:#101217;border-radius:10px;padding:9px}
+.stat b{display:block;font-size:19px}.stat span{font-size:12px;color:var(--mut)}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.legend{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:12px;color:var(--mut);margin-top:6px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px}
+.recent div{padding:8px 0;border-bottom:1px solid var(--line);cursor:pointer;font-size:14px}
+pre{white-space:pre-wrap;word-break:break-word;font-size:12px;color:var(--mut);max-height:300px;overflow:auto;background:#101217;padding:8px;border-radius:8px}
+.gstart{font:12px/1.5 ui-monospace,monospace;background:#101217;border-radius:8px;padding:8px;max-height:260px;overflow:auto}
+.gstart div{white-space:pre}
+.gstart .mac{color:var(--ok);font-weight:700}.gstart .miss{color:var(--err);font-weight:700}
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;gap:8px;align-items:center;padding:10px;padding-bottom:max(10px,env(safe-area-inset-bottom));background:var(--panel);border-top:1px solid var(--line)}
+.bar .sum{flex:1;min-width:0;font-size:13px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar .sum b{color:var(--fg)}
+.bar button.primary{padding:12px 22px;font-size:16px}
+</style>
+</head>
+<body>
+<header>
+  <b>🐋 Orca</b>
+  <span class="chip" id="pstat" title="Estado da impressora"><span class="dot"></span><span>—</span></span>
+  <a class="btn" id="toScad" href="#" style="display:none;padding:7px 10px">✏️</a>
+</header>
+
+<div class="wrap">
+  <div class="side">
+    <!-- Modelo -->
+    <div class="card">
+      <h2>Modelo</h2>
+      <div class="model"><span class="n" id="mname">Nenhum modelo</span><button id="bUp">📥 Abrir</button></div>
+      <div class="muted" id="minfo"></div>
+      <details><summary>Recentes</summary><div class="recent" id="recent"></div></details>
+    </div>
+
+    <!-- Impressora e material -->
+    <div class="card">
+      <h2>Impressora</h2>
+      <div class="pills" id="printerPills"></div>
+      <h2 style="margin-top:14px">Perfil do OrcaSlicer <span class="def"><a href="#" id="bImport" style="color:var(--acc)">📥 Importar de G-code</a></span></h2>
+      <div class="pills" id="profPills"></div>
+      <div class="muted" id="profInfo" style="margin-top:6px"></div>
+    </div>
+
+    <!-- Qualidade -->
+    <div class="card">
+      <h2>Qualidade</h2>
+      <div class="row" data-k="layer_height">
+        <div class="lab">Altura de camada</div>
+      </div>
+      <div class="seg" id="segLayer"></div>
+    </div>
+
+    <!-- Resistência -->
+    <div class="card">
+      <h2>Resistência</h2>
+      <div class="row" data-k="perimeters"><div class="lab">Paredes<small>perímetros à volta</small></div><div class="step" id="stPer"></div></div>
+      <div class="row" data-k="top_solid_layers"><div class="lab">Camadas no topo</div><div class="step" id="stTop"></div></div>
+      <div class="row" data-k="bottom_solid_layers"><div class="lab">Camadas no fundo</div><div class="step" id="stBot"></div></div>
+      <div class="row" data-k="fill_density"><div class="lab">Enchimento</div><span class="big" id="fillVal">20%</span></div>
+      <input type="range" id="fillRange" min="0" max="100" step="5">
+      <div class="row" data-k="fill_pattern"><div class="lab">Padrão</div>
+        <select id="fillPat">
+          <option value="gyroid">Gyroid</option><option value="grid">Grelha</option><option value="cubic">Cúbico</option>
+          <option value="adaptivecubic">Cúbico adaptativo</option><option value="zig-zag">Retilíneo (zig-zag)</option><option value="crosshatch">Crosshatch</option><option value="3dhoneycomb">Favo 3D</option>
+          <option value="honeycomb">Favo de mel</option><option value="triangles">Triângulos</option><option value="lightning">Relâmpago (só apoio)</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Suportes e aderência -->
+    <div class="card">
+      <h2>Suportes e aderência</h2>
+      <div class="row" data-k="support"><div class="lab">Suportes</div></div>
+      <div class="seg" id="segSup"></div>
+      <div class="row" data-k="brim_width" style="margin-top:6px"><div class="lab">Brim<small>aba à volta da peça, contra levantar</small></div></div>
+      <div class="seg" id="segBrim"></div>
+    </div>
+
+    <!-- Posição -->
+    <div class="card">
+      <h2>Posição <span class="def" id="rotTxt"></span></h2>
+      <div class="actions">
+        <button data-rot="x">↻ X 90°</button><button data-rot="y">↻ Y 90°</button><button data-rot="z">↻ Z 45°</button><button id="rotReset">Repor</button>
+      </div>
+      <div class="row" data-k="copies"><div class="lab">Cópias</div><div class="step" id="stCopies"></div></div>
+      <div class="row" data-k="scale"><div class="lab">Escala</div><input type="number" id="scale" placeholder="100" inputmode="decimal"> %</div>
+    </div>
+
+    <!-- Avançado -->
+    <div class="card">
+      <details><summary>Temperaturas e avançado</summary>
+        <div class="row" data-k="temperature"><div class="lab">Bico<small id="tDef"></small></div><input type="number" id="temp" inputmode="numeric"> °C</div>
+        <div class="row" data-k="bed_temperature"><div class="lab">Mesa<small id="bDef"></small></div><input type="number" id="bed" inputmode="numeric"> °C</div>
+        <div class="row" data-k="fan"><div class="lab">Ventoinha da peça<small id="fDef"></small></div><input type="number" id="fan" inputmode="numeric"> %</div>
+        <label class="muted" style="display:block;margin-top:8px">Opções extra do PrusaSlicer (<code>chave = valor</code>, uma por linha)</label>
+        <textarea id="extra" placeholder="seam_position = back&#10;ironing_type = top"></textarea>
+        <label class="muted" style="display:block;margin-top:4px">Usa os nomes do OrcaSlicer, ex.: <code>seam_position = back</code>, <code>ironing_type = top</code>, <code>outer_wall_speed = 120</code></label>
+        <div class="actions" style="margin-top:8px"><button id="bViewProf">🔎 Ver perfil</button><button id="bRenProf">✏️ Mudar nome</button><button id="bDelProf" style="color:var(--err)">🗑️ Apagar perfil</button></div>
+      </details>
+    </div>
+  </div>
+
+  <div class="view">
+    <div id="viewer">
+      <div class="hud" id="hud">Abre um modelo</div>
+      <div class="vtools"><button id="vFit">⤢</button><button id="vModel">🧊</button><button id="vGcode" disabled>〰️</button></div>
+      <div class="layer" id="layerBar"><span id="lTxt">—</span><input type="range" id="lRange" min="1" value="1"></div>
+      <div id="busy"><div class="spin"></div><span id="busyTxt">A fatiar…</span></div>
+    </div>
+    <div class="legend" id="legend"></div>
+    <div class="card" id="result" style="margin-top:10px;display:none"><h2>Resultado</h2><div id="resBody"></div></div>
+  </div>
+</div>
+
+<div class="bar">
+  <div class="sum" id="sum">—</div>
+  <button id="bReset" title="Repor tudo como no perfil">↺</button>
+  <button class="primary" id="bSlice">🔪 Fatiar</button>
+</div>
+<input type="file" id="fUp" hidden><input type="file" id="fProf" hidden>
+
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from './static/vendor/OrbitControls.js';
+import {STLLoader} from './static/vendor/STLLoader.js';
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+const store = {get(k){try{return localStorage.getItem(k)}catch(e){return null}}, set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+async function api(url, opt = {}) {
+  const r = await fetch(url, opt); const ct = r.headers.get('content-type') || '';
+  const j = ct.includes('json') ? await r.json() : {ok: false, error: (await r.text()).replace(/<[^>]+>/g, ' ').trim().slice(0, 400)};
+  if (!r.ok && j.ok === undefined) j.ok = false; return j;
+}
+const post = (u, b) => api(u, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b)});
+const num = v => v == null ? null : parseFloat(String(v).replace('%', ''));
+const pt = v => String(v).replace('.', ',');
+let CFG, MODEL = null, LAST = null, PSTATUS = null;
+// Estado: perfil escolhido + alterações (O) em cima do perfil
+const ST = {printer: null, profile: null, O: {}, rot: {x: 0, y: 0, z: 0}};
+
+// ================================================================ 3D
+const box = $('viewer');
+const renderer = new THREE.WebGLRenderer({antialias: true, alpha: true}); renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+box.prepend(renderer.domElement);
+const scene = new THREE.Scene(); THREE.Object3D.DEFAULT_UP.set(0, 0, 1);
+const camera = new THREE.PerspectiveCamera(40, 1, 0.5, 20000); camera.up.set(0, 0, 1);
+const controls = new OrbitControls(camera, renderer.domElement); controls.enableDamping = true;
+scene.add(new THREE.HemisphereLight(0xffffff, 0x444455, 1.5));
+const sun = new THREE.DirectionalLight(0xffffff, 1.7); scene.add(sun);
+let bedGrp = new THREE.Group(), mesh = null, baseGeo = null, gGroup = null, layerIdx = [], bed = [250, 250];
+scene.add(bedGrp);
+function resize() { const w = box.clientWidth, h = box.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+new ResizeObserver(resize).observe(box);
+(function loop() { requestAnimationFrame(loop); controls.update(); sun.position.copy(camera.position); renderer.render(scene, camera); })();
+function drawBed() {
+  scene.remove(bedGrp); bedGrp = new THREE.Group();
+  const [w, h] = bed, m = Math.max(w, h);
+  const plate = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({color: 0x2c3038, roughness: 0.9}));
+  plate.position.set(w / 2, h / 2, -0.05); bedGrp.add(plate);
+  const g = new THREE.GridHelper(m, m / 10, 0x4a5260, 0x363c46); g.rotation.x = Math.PI / 2; g.position.set(m / 2, m / 2, 0);
+  g.scale.set(w / m, 1, h / m); bedGrp.add(g); bedGrp.add(new THREE.AxesHelper(30)); scene.add(bedGrp);
+}
+function fit() {
+  const target = gGroup?.visible ? gGroup : mesh; const bb = new THREE.Box3();
+  if (target) bb.setFromObject(target); else bb.set(new THREE.Vector3(0, 0, 0), new THREE.Vector3(bed[0], bed[1], 20));
+  const c = bb.getCenter(new THREE.Vector3()), s = bb.getSize(new THREE.Vector3());
+  const d = Math.max(s.x, s.y, s.z, 20) / (2 * Math.tan(camera.fov * Math.PI / 360)) * 1.8;
+  controls.target.copy(c); camera.position.copy(c).add(new THREE.Vector3(0.7, -1.4, 1).normalize().multiplyScalar(d));
+}
+// aplica rotação/escala à pré-visualização (o slicer recebe as mesmas opções)
+function placeModel(refit = true) {
+  if (!baseGeo) return;
+  if (mesh) { scene.remove(mesh); mesh.geometry.dispose(); }
+  const g = baseGeo.clone(), r = ST.rot, sc = (num(ST.O.scale) || 100) / 100;
+  if (r.x) g.rotateX(r.x * Math.PI / 180); if (r.y) g.rotateY(r.y * Math.PI / 180); if (r.z) g.rotateZ(r.z * Math.PI / 180);
+  if (sc !== 1) g.scale(sc, sc, sc);
+  g.computeBoundingBox(); const bb = g.boundingBox, s = bb.getSize(new THREE.Vector3());
+  g.translate(bed[0] / 2 - (bb.min.x + bb.max.x) / 2, bed[1] / 2 - (bb.min.y + bb.max.y) / 2, -bb.min.z); g.computeVertexNormals();
+  mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({color: 0x29b6f6, roughness: 0.5})); scene.add(mesh);
+  const f = v => pt(Math.round(v * 10) / 10), fits = s.x <= bed[0] && s.y <= bed[1];
+  $('hud').innerHTML = `${f(s.x)} × ${f(s.y)} × ${f(s.z)} mm ${fits ? '' : '<span class="err">⚠ maior que a mesa</span>'}`;
+  if (gGroup) gGroup.visible = false; mesh.visible = true; $('layerBar').classList.remove('on');
+  if (refit) fit();
+}
+async function showModel() {
+  if (mesh) { scene.remove(mesh); mesh = null; } baseGeo = null;
+  if (!MODEL || MODEL.ext !== '.stl') { $('hud').textContent = MODEL ? `${MODEL.ext.toUpperCase()} (sem pré-visualização)` : 'Abre um modelo'; fit(); return; }
+  const buf = await (await fetch(`api/models/${MODEL.id}/file`)).arrayBuffer();
+  baseGeo = new STLLoader().parse(buf); placeModel();
+}
+
+// ---------------------------------------------------------------- pré-visualização do G-code
+const TYPES = {'Outer wall': 0xff7043, 'Inner wall': 0xffb74d, 'Overhang wall': 0x1565c0, 'Sparse infill': 0xb71c1c,
+  'Internal solid infill': 0xab47bc, 'Top surface': 0xef5350, 'Bottom surface': 0x8d6e63, 'Bridge': 0x5c6bc0, 'Internal Bridge': 0x7986cb,
+  'Gap infill': 0xffffff, 'Skirt': 0x26a69a, 'Brim': 0x26a69a, 'Support': 0x66bb6a, 'Support interface': 0x2e7d32,
+  'Support transition': 0x43a047, 'Prime tower': 0xaaaaaa, 'Ironing': 0xff8a80, 'Custom': 0x777777};
+async function loadGcode(name) {
+  $('busy').classList.add('on'); $('busyTxt').textContent = 'A carregar pré-visualização…';
+  try {
+    const txt = await (await fetch('gcode/' + encodeURIComponent(name))).text();
+    let x = 0, y = 0, z = 0, e = 0, relE = false, relXYZ = false, type = 'Perimeter', layerZ = null;
+    const pos = [], col = [], layers = []; const c = new THREE.Color();
+    for (const raw of txt.split('\n')) {
+      if (raw.charCodeAt(0) === 59) { if (raw.startsWith(';TYPE:')) type = raw.slice(6).trim(); continue; }
+      const ln = raw.split(';')[0].trim(); if (!ln) continue;
+      const cmd = ln.split(' ')[0];
+      if (cmd === 'M83') { relE = true; continue; } if (cmd === 'M82') { relE = false; continue; }
+      if (cmd === 'G91') { relXYZ = true; continue; } if (cmd === 'G90') { relXYZ = false; continue; }
+      if (cmd === 'G92') { const m = ln.match(/E(-?[\d.]+)/); if (m) e = parseFloat(m[1]); continue; }
+      if (cmd !== 'G1' && cmd !== 'G0') continue;
+      let nx = x, ny = y, nz = z, ne = null;
+      for (const tok of ln.split(' ').slice(1)) {
+        const v = parseFloat(tok.slice(1)); if (isNaN(v)) continue;
+        switch (tok[0]) { case 'X': nx = relXYZ ? x + v : v; break; case 'Y': ny = relXYZ ? y + v : v; break; case 'Z': nz = relXYZ ? z + v : v; break; case 'E': ne = v; }
+      }
+      const extr = ne !== null && (relE ? ne > 0 : ne > e);
+      if (ne !== null && !relE) e = ne;
+      if (extr && (nx !== x || ny !== y)) {
+        if (layerZ === null || nz > layerZ + 1e-4) { layers.push({z: nz, end: pos.length / 3}); layerZ = nz; }
+        pos.push(x, y, z, nx, ny, nz); c.setHex(TYPES[type] ?? 0xcccccc); col.push(c.r, c.g, c.b, c.r, c.g, c.b);
+        layers[layers.length - 1].end = pos.length / 3;
+      }
+      x = nx; y = ny; z = nz;
+    }
+    if (gGroup) { scene.remove(gGroup); gGroup.children.forEach(o => o.geometry.dispose()); }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    gGroup = new THREE.Group(); gGroup.add(new THREE.LineSegments(geo, new THREE.LineBasicMaterial({vertexColors: true})));
+    scene.add(gGroup); layerIdx = layers; if (mesh) mesh.visible = false;
+    const r = $('lRange'); r.max = layers.length; r.value = layers.length; $('layerBar').classList.add('on'); setLayer(layers.length);
+    $('vGcode').disabled = false; fit();
+    const used = new Set(); txt.replace(/^;TYPE:(.+)$/gm, (_, t) => used.add(t.trim()));
+    $('legend').innerHTML = [...used].map(t => `<span><i style="background:#${(TYPES[t] ?? 0xcccccc).toString(16).padStart(6, '0')}"></i>${esc(t)}</span>`).join('');
+  } finally { $('busy').classList.remove('on'); }
+}
+function setLayer(n) {
+  if (!gGroup || !layerIdx.length) return;
+  const L = layerIdx[Math.max(0, n - 1)]; gGroup.children[0].geometry.setDrawRange(0, L.end);
+  $('lTxt').textContent = `Camada ${n}/${layerIdx.length} · Z ${pt(L.z.toFixed(2))}`;
+}
+$('lRange').oninput = e => setLayer(+e.target.value);
+$('vFit').onclick = fit;
+$('vModel').onclick = () => { if (mesh) { mesh.visible = true; if (gGroup) gGroup.visible = false; $('layerBar').classList.remove('on'); fit(); } };
+$('vGcode').onclick = () => { if (gGroup) { gGroup.visible = true; if (mesh) mesh.visible = false; $('layerBar').classList.add('on'); fit(); } };
+
+// ================================================================ definições
+const PROF = () => CFG.profiles.find(p => p.id === ST.profile);
+const S_ = () => PROF()?.summary || {};
+const myProfiles = () => CFG.profiles.filter(p => !p.printer || p.printer === ST.printer);
+// valor do perfil (o que se usa se não mexeres)
+function def(k) {
+  const p = S_();
+  switch (k) {
+    case 'layer_height': return num(p.layer_height) ?? 0.2;
+    case 'perimeters': return num(p.wall_loops) ?? 2;
+    case 'top_solid_layers': return num(p.top_shell_layers) ?? 3;
+    case 'bottom_solid_layers': return num(p.bottom_shell_layers) ?? 3;
+    case 'fill_density': return num(p.sparse_infill_density) ?? 15;
+    case 'fill_pattern': return p.sparse_infill_pattern || 'gyroid';
+    case 'brim_width': return p.brim_type === 'no_brim' ? 0 : (num(p.brim_width) ?? 0);
+    case 'support': return p.enable_support === '1' ? (p.support_on_build_plate_only === '1' ? 'buildplate' : 'everywhere') : 'none';
+    case 'copies': return 1;
+    case 'scale': return 100;
+    case 'temperature': return num(p.nozzle_temperature);
+    case 'bed_temperature': return num(p.bed_temperature);
+    case 'fan': return num(p.fan_max_speed);
+  }
+}
+const val = k => k in ST.O ? ST.O[k] : def(k);
+function setO(k, v) {
+  if (v === '' || v == null || (typeof v === 'number' && isNaN(v)) || v === def(k)) delete ST.O[k]; else ST.O[k] = v;
+  saveState(); refresh();
+}
+function saveState() { store.set('orca:' + ST.printer, JSON.stringify({profile: ST.profile, O: ST.O})); }
+function loadState() {
+  let s = {}; try { s = JSON.parse(store.get('orca:' + ST.printer) || '{}'); } catch (e) {}
+  const mine = myProfiles();
+  ST.profile = mine.find(p => p.id === s.profile) ? s.profile : (mine[0]?.id || null);
+  ST.O = s.O || {};
+}
+function stepper(el, k, min, max, step = 1) {
+  el.innerHTML = '<button>−</button><span></span><button>+</button>';
+  const [m, s, p] = el.children;
+  m.onclick = () => setO(k, Math.max(min, val(k) - step)); p.onclick = () => setO(k, Math.min(max, val(k) + step));
+  el._render = () => s.textContent = val(k);
+}
+function seg(el, k, opts) {
+  el.innerHTML = opts.map(([v, l]) => `<div class="pill" data-v="${v}">${l}</div>`).join('');
+  el.onclick = e => { const d = e.target.closest('.pill'); if (d) setO(k, isNaN(+d.dataset.v) ? d.dataset.v : +d.dataset.v); };
+  el._render = () => [...el.children].forEach(c => c.classList.toggle('on', String(val(k)) === c.dataset.v));
+}
+const steppers = [[$('stPer'), 'perimeters', 1, 12], [$('stTop'), 'top_solid_layers', 0, 20], [$('stBot'), 'bottom_solid_layers', 0, 20], [$('stCopies'), 'copies', 1, 30]];
+steppers.forEach(a => stepper(...a));
+seg($('segLayer'), 'layer_height', [['0.12', '0,12'], ['0.16', '0,16'], ['0.2', '0,20'], ['0.24', '0,24'], ['0.28', '0,28']]);
+seg($('segSup'), 'support', [['none', 'Não'], ['buildplate', 'Só da mesa'], ['everywhere', 'Todos']]);
+seg($('segBrim'), 'brim_width', [['0', 'Não'], ['3', '3 mm'], ['5', '5 mm'], ['8', '8 mm']]);
+$('fillRange').oninput = e => { $('fillVal').textContent = e.target.value + '%'; };
+$('fillRange').onchange = e => setO('fill_density', +e.target.value);
+$('fillPat').onchange = e => setO('fill_pattern', e.target.value);
+$('scale').onchange = e => { setO('scale', num(e.target.value)); placeModel(); };
+[['temp', 'temperature'], ['bed', 'bed_temperature'], ['fan', 'fan']].forEach(([id, k]) => $(id).onchange = e => setO(k, num(e.target.value)));
+$('extra').onchange = e => setO('extra', e.target.value.trim());
+
+function refresh() {
+  // impressora
+  $('printerPills').innerHTML = CFG.printers.map(p => `<div class="pill ${p.id === ST.printer ? 'on' : ''}" data-id="${esc(p.id)}">${esc(p.name)}<small>${p.can_send ? '📡 ' + p.type : 'só descarregar'}</small></div>`).join('');
+  const mine = myProfiles();
+  $('profPills').innerHTML = mine.length ? mine.map(p => { const v = p.summary || {}; return `<div class="pill ${p.id === ST.profile ? 'on' : ''}" data-p="${p.id}">${esc(p.name)}<small>${esc(v.filament_type || '')} · ${pt(v.layer_height || '?')} mm · ${v.nozzle_temperature || '?'}°/${v.bed_temperature || '?'}°</small></div>`; }).join('')
+    : '<div class="muted">Ainda não há perfis para esta impressora. Fatia uma peça no OrcaSlicer do PC, envia o <b>.gcode</b> com <b>📥 Importar de G-code</b> e o perfil fica igual ao do Orca.</div>';
+  const pf = PROF(); $('profInfo').textContent = pf ? `Orca ${pf.version || '?'} · importado de ${pf.source} · ${new Date(pf.time * 1000).toLocaleDateString('pt-PT')}` : '';
+  $('bSlice').disabled = !pf;
+  // controlos
+  steppers.forEach(([el]) => el._render()); ['segLayer', 'segSup', 'segBrim'].forEach(id => $(id)._render());
+  $('fillRange').value = val('fill_density'); $('fillVal').textContent = val('fill_density') + '%';
+  $('fillPat').value = val('fill_pattern');
+  $('scale').value = 'scale' in ST.O ? ST.O.scale : '';
+  $('temp').value = 'temperature' in ST.O ? ST.O.temperature : ''; $('temp').placeholder = def('temperature') ?? '';
+  $('bed').value = 'bed_temperature' in ST.O ? ST.O.bed_temperature : ''; $('bed').placeholder = def('bed_temperature') ?? '';
+  $('fan').value = 'fan' in ST.O ? ST.O.fan : ''; $('fan').placeholder = def('fan') ?? '';
+  $('tDef').textContent = `perfil: ${def('temperature') ?? '?'} °C`; $('bDef').textContent = `perfil: ${def('bed_temperature') ?? '?'} °C`; $('fDef').textContent = `perfil: ${def('fan') ?? '?'} %`;
+  $('extra').value = ST.O.extra || '';
+  document.querySelectorAll('.row[data-k]').forEach(r => r.classList.toggle('changed', r.dataset.k in ST.O));
+  const r = ST.rot; $('rotTxt').textContent = (r.x || r.y || r.z) ? `X${r.x}° Y${r.y}° Z${r.z}°` : '';
+  // resumo na barra
+  const sup = {none: 'sem suportes', buildplate: 'suportes da mesa', everywhere: 'suportes'}[val('support')];
+  $('sum').innerHTML = `<b>${pt(val('layer_height'))} mm</b> · ${val('perimeters')} paredes · ${val('fill_density')}% · ${sup}${val('brim_width') ? ' · brim ' + val('brim_width') : ''}${Object.keys(ST.O).length ? ` · <span style="color:var(--acc)">${Object.keys(ST.O).length} alteraç${Object.keys(ST.O).length > 1 ? 'ões' : 'ão'}</span>` : ''}`;
+}
+$('printerPills').onclick = e => { const d = e.target.closest('[data-id]'); if (!d) return; selectPrinter(d.dataset.id); };
+$('profPills').onclick = e => { const d = e.target.closest('[data-p]'); if (!d) return; ST.profile = d.dataset.p; for (const k of ['temperature', 'bed_temperature', 'fan']) delete ST.O[k]; saveState(); refresh(); applyBed(); };
+function applyBed() { const pf = PROF(); bed = pf?.bed?.[0] ? pf.bed : [250, 250]; drawBed(); placeModel(); }
+$('bImport').onclick = e => { e.preventDefault(); $('fProf').click(); };
+$('fProf').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return; e.target.value = '';
+  const name = prompt('Nome do perfil (vazio = automático, ex.: "PLA · 0.20mm Standard"):', ''); if (name === null) return;
+  const fd = new FormData(); fd.append('file', f); fd.append('printer', ST.printer || ''); fd.append('name', name);
+  $('busy').classList.add('on'); $('busyTxt').textContent = 'A importar o perfil…';
+  const j = await api('api/profiles/import', {method: 'POST', body: fd});
+  $('busy').classList.remove('on');
+  if (!j.ok) { alert(j.error || 'Falhou a importação'); return; }
+  CFG = await api('api/config'); ST.profile = j.id; ST.O = {}; saveState(); refresh(); applyBed();
+  alert(`Perfil importado: ${j.name}\nImpressora ${j.counts.machine} · processo ${j.counts.process} · filamento ${j.counts.filament} definições${j.unknown.length ? `\n(${j.unknown.length} ignoradas)` : ''}`);
+};
+$('bReset').onclick = () => { ST.O = {}; ST.rot = {x: 0, y: 0, z: 0}; saveState(); refresh(); placeModel(); };
+document.querySelectorAll('[data-rot]').forEach(b => b.onclick = () => { const a = b.dataset.rot; ST.rot[a] = (ST.rot[a] + (a === 'z' ? 45 : 90)) % 360; refresh(); placeModel(); });
+$('rotReset').onclick = () => { ST.rot = {x: 0, y: 0, z: 0}; refresh(); placeModel(); };
+function selectPrinter(id) {
+  ST.printer = id; store.set('printer', id);
+  loadState(); refresh(); applyBed(); pollStatus();
+}
+
+// ================================================================ estado da impressora (Moonraker)
+let pollT;
+async function pollStatus() {
+  clearTimeout(pollT);
+  const chip = $('pstat'), dot = chip.querySelector('.dot'), txt = chip.querySelector('span:last-child');
+  const p = CFG.printers.find(p => p.id === ST.printer);
+  if (!p || p.type !== 'moonraker') { PSTATUS = null; dot.style.background = 'var(--mut)'; txt.textContent = 'sem ligação configurada'; return; }
+  const s = await api(`api/printer/${encodeURIComponent(p.id)}/status`); PSTATUS = s.ok ? s : null;
+  if (!s.ok) { dot.style.background = 'var(--err)'; txt.textContent = 'offline'; chip.title = s.error; }
+  else {
+    const st = s.klippy !== 'ready' ? 'Klipper: ' + s.klippy : ({printing: 'A imprimir', paused: 'Em pausa', complete: 'Terminou', error: 'Erro', cancelled: 'Cancelada', standby: 'Pronta'}[s.state] || s.state);
+    dot.style.background = s.state === 'printing' ? 'var(--warn)' : s.klippy !== 'ready' || s.state === 'error' ? 'var(--err)' : 'var(--ok)';
+    txt.textContent = `${st}${s.state === 'printing' ? ' ' + Math.round((s.progress || 0) * 100) + '%' : ''} · ${s.extruder[0]}°/${s.bed[0]}°`;
+    chip.title = s.file || '';
+  }
+  pollT = setTimeout(pollStatus, 15000);
+}
+$('pstat').onclick = pollStatus;
+
+// ================================================================ modelos
+async function openModel(id) {
+  const m = await api('api/models/' + id); if (!m.id) { alert(m.error || 'Modelo não encontrado'); return; }
+  MODEL = m; $('mname').textContent = m.name + m.ext; $('minfo').textContent = `${(m.size / 1024).toFixed(0)} KB · ${new Date(m.time * 1000).toLocaleString('pt-PT')}`;
+  history.replaceState(null, '', '?model=' + m.id + (SCAD ? '&from=' + encodeURIComponent(SCAD) : ''));
+  $('result').style.display = 'none'; $('legend').innerHTML = ''; $('vGcode').disabled = true;
+  if (gGroup) { scene.remove(gGroup); gGroup = null; }
+  ST.rot = {x: 0, y: 0, z: 0}; refresh();
+  await showModel();
+}
+async function loadRecent() {
+  const items = await api('api/models');
+  $('recent').innerHTML = items.map(m => `<div data-id="${m.id}">${esc(m.name + m.ext)} <span class="muted">· ${new Date(m.time * 1000).toLocaleString('pt-PT', {dateStyle: 'short', timeStyle: 'short'})}</span></div>`).join('') || '<span class="muted">Nada ainda.</span>';
+}
+$('recent').onclick = e => { const d = e.target.closest('[data-id]'); if (d) openModel(d.dataset.id); };
+$('bUp').onclick = () => $('fUp').click();
+$('fUp').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return; e.target.value = '';
+  if (!/\.(stl|3mf|obj|amf|step|stp)$/i.test(f.name)) { alert('Escolhe um STL, 3MF, OBJ, AMF ou STEP'); return; }
+  const fd = new FormData(); fd.append('file', f);
+  const j = await api('api/models', {method: 'POST', body: fd});
+  if (j.ok) { await openModel(j.id); loadRecent(); } else alert(j.error || 'Falhou o envio');
+};
+
+// ================================================================ fatiar
+const fmtTime = t => (t || '').replace(/(\d+)d/, '$1 d').replace(/(\d+)h/, '$1 h').replace(/(\d+)m(?!m)/, '$1 min').replace(/\s*\d+s/, '');
+$('bSlice').onclick = async () => {
+  if (!MODEL) { alert('Abre primeiro um modelo'); return; }
+  const o = {...ST.O};
+  if (ST.rot.x) o.rotate_x = ST.rot.x; if (ST.rot.y) o.rotate_y = ST.rot.y; if (ST.rot.z) o.rotate = ST.rot.z;
+  $('bSlice').disabled = true; $('busy').classList.add('on'); $('busyTxt').textContent = 'A fatiar com o OrcaSlicer…';
+  let j;
+  try { j = await post('api/slice', {model: MODEL.id, printer: ST.printer, profile: ST.profile, overrides: o}); }
+  catch (e) { j = {ok: false, log: String(e)}; }
+  finally { $('bSlice').disabled = false; $('busy').classList.remove('on'); }
+  LAST = j; renderResult(j);
+  if (j.ok) loadGcode(j.gcode);
+};
+// Comandos do Klipper que não são macros (não se verificam)
+const BUILTIN = /^(G\d|M\d|T\d|BED_MESH_|SET_|QUAD_GANTRY_LEVEL|Z_TILT_ADJUST|SAVE_|RESTORE_|EXCLUDE_OBJECT|TURN_OFF_HEATERS|TEMPERATURE_WAIT|PROBE|STATUS|RESPOND)/;
+function startCheck(lines) {
+  const macros = PSTATUS?.macros ? new Set(PSTATUS.macros) : null;
+  const found = [], missing = [];
+  const html = lines.map(l => {
+    const w = l.split(/\s/)[0].toUpperCase();
+    if (BUILTIN.test(w)) return `<div>${esc(l)}</div>`;
+    if (!macros) { found.push(w); return `<div class="mac">${esc(l)}</div>`; }
+    if (macros.has(w)) { found.push(w); return `<div class="mac">${esc(l)}  ✔</div>`; }
+    missing.push(w); return `<div class="miss">${esc(l)}  ✖ não existe na impressora</div>`;
+  }).join('');
+  let head;
+  if (missing.length) head = `<div class="err"><b>✖ A impressora não tem: ${esc(missing.join(', '))}</b> — o Klipper vai parar a impressão no início.</div>`;
+  else if (found.length && macros) head = `<div class="okc"><b>✔ Macros confirmadas na impressora:</b> ${esc(found.join(', '))}</div>`;
+  else if (found.length) head = `<div class="wrn"><b>Macros usadas:</b> ${esc(found.join(', '))} <span class="muted">(não deu para confirmar na impressora)</span></div>`;
+  else head = `<div class="wrn">Sem macros de início: o G-code usa só comandos G/M.</div>`;
+  return {head, html, missing};
+}
+function renderResult(j) {
+  $('result').style.display = 'block';
+  if (!j.ok) {
+    $('resBody').innerHTML = `<div class="err"><b>✖ Falhou</b></div><pre>${esc(j.log || j.error)}</pre>${j.cmd ? `<details><summary>Comando</summary><pre>${esc(j.cmd)}</pre></details>` : ''}`;
+    $('result').scrollIntoView({behavior: 'smooth'}); return;
+  }
+  const s = j.stats, g = s.filament_g ? parseFloat(s.filament_g) : null, m = s.filament_mm ? parseFloat(s.filament_mm) / 1000 : null;
+  const chk = startCheck(s.start_gcode || []);
+  const busy = PSTATUS?.state === 'printing' || PSTATUS?.state === 'paused';
+  $('resBody').innerHTML = `
+    <div class="stats">
+      <div class="stat"><b>${esc(fmtTime(s.time) || '?')}</b><span>tempo estimado</span></div>
+      <div class="stat"><b>${g != null ? pt(g.toFixed(1)) + ' g' : '?'}</b><span>${m != null ? pt(m.toFixed(2)) + ' m de filamento' : 'filamento'}</span></div>
+      <div class="stat"><b>${s.layers || '?'}</b><span>camadas de ${pt(s.layer_height || '?')} mm</span></div>
+      <div class="stat"><b>${esc(s.temp || '?')}° / ${esc(s.bed || '?')}°</b><span>${esc(s.filament_type || '')} · enchimento ${esc(s.fill || '?')}</span></div>
+    </div>
+    <div style="margin-bottom:10px">${chk.head}<details><summary>G-code inicial (o que a impressora faz antes da 1.ª camada)</summary><div class="gstart">${chk.html}</div></details></div>
+    <div class="actions">
+      <a class="btn" href="gcode/${encodeURIComponent(j.gcode)}?dl=1">⬇ G-code (${pt((s.size / 1048576).toFixed(1))} MB)</a>
+      ${j.can_send ? `<button id="bSend">📡 Enviar</button><button class="go" id="bPrint" ${busy || chk.missing.length ? 'disabled' : ''}>▶ Enviar e imprimir</button>` : '<span class="muted">Envio direto: configura esta impressora no printers.json</span>'}
+    </div>
+    ${busy ? '<div class="wrn" style="margin-top:6px">A impressora está ocupada: podes enviar, mas não arrancar.</div>' : ''}
+    <div class="muted" id="sendRes" style="margin-top:8px"></div>
+    <details><summary>Registo do slicer (${j.seconds}s)</summary><pre>${esc(j.log)}</pre><pre>${esc(j.cmd)}</pre></details>`;
+  if (j.can_send) { $('bSend').onclick = () => send(false); $('bPrint').onclick = () => send(true); }
+  $('result').scrollIntoView({behavior: 'smooth', block: 'start'});
+}
+async function send(start) {
+  const pn = CFG.printers.find(p => p.id === LAST.printer)?.name;
+  if (start && !confirm(`Enviar e COMEÇAR A IMPRIMIR na ${pn}?\n\nConfirma que a mesa está livre e o filamento certo está carregado.`)) return;
+  $('sendRes').textContent = 'A enviar…';
+  const r = await post('api/send', {printer: LAST.printer, gcode: LAST.gcode, start});
+  $('sendRes').innerHTML = r.ok ? `<span class="okc">✔ Enviado${r.started ? ' e impressão iniciada' : ''}.</span>` : `<span class="err">✖ ${esc(r.error)}</span>`;
+  setTimeout(pollStatus, 3000);
+}
+
+// ================================================================ perfis
+$('bViewProf').onclick = async () => {
+  const pf = PROF(); if (!pf) return;
+  const m = await api('api/profiles/' + pf.id);
+  const w = window.open('', '_blank');
+  const rows = Object.entries(m.summary || {}).map(([k, v]) => `<tr><td style="padding:2px 10px 2px 0;color:#999">${esc(k)}</td><td>${esc(v)}</td></tr>`).join('');
+  w.document.write(`<meta name="viewport" content="width=device-width"><title>${esc(m.name)}</title><body style="margin:0;padding:10px;background:#16181d;color:#eee;font:14px sans-serif">
+    <h3>${esc(m.name)}</h3><p style="color:#999">Orca ${esc(m.version || '?')} · ${esc(m.orca_printer)} · ${esc(m.orca_process)} · ${esc(m.orca_filament)}<br>Importado de ${esc(m.source)}</p>
+    <table style="border-collapse:collapse;font-size:13px">${rows}</table>
+    <h4>G-code inicial</h4><pre style="white-space:pre-wrap;background:#111;padding:8px;border-radius:6px">${esc((m.start_gcode || '').split('\\n').join('\n'))}</pre>
+    <p><a style="color:#29b6f6" href="api/profiles/${m.id}/machine.json">machine.json</a> · <a style="color:#29b6f6" href="api/profiles/${m.id}/process.json">process.json</a> · <a style="color:#29b6f6" href="api/profiles/${m.id}/filament.json">filament.json</a></p></body>`);
+};
+$('bRenProf').onclick = async () => {
+  const pf = PROF(); if (!pf) return; const n = prompt('Novo nome:', pf.name); if (!n) return;
+  await post('api/profiles/' + pf.id, {name: n}); CFG = await api('api/config'); refresh();
+};
+$('bDelProf').onclick = async () => {
+  const pf = PROF(); if (!pf || !confirm(`Apagar o perfil "${pf.name}"?`)) return;
+  await api('api/profiles/' + pf.id, {method: 'DELETE'}); CFG = await api('api/config'); loadState(); refresh(); applyBed();
+};
+
+// ================================================================ arranque
+const qs = new URLSearchParams(location.search);
+const SCAD = qs.get('from');
+if (SCAD) { $('toScad').href = SCAD; $('toScad').style.display = ''; }
+CFG = await api('api/config');
+if (CFG.error) alert(CFG.error);
+const lp = store.get('printer');
+selectPrinter(CFG.printers.find(p => p.id === lp) ? lp : CFG.printers[0]?.id);
+fit(); loadRecent();
+if (qs.get('model')) await openModel(qs.get('model'));
+</script>
+</body>
+</html>

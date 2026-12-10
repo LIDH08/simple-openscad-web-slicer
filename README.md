@@ -80,6 +80,14 @@ with_hole = true;
 $fn = 64;
 ```
 
+## OrcaSlicer engine (branch `orca`, experimental)
+
+The `orca` branch adds a third service, **Orca Web** on port **8098**, that slices with the OrcaSlicer CLI.
+Instead of `.ini` profiles, you **import a profile from a G-code sliced in OrcaSlicer on your PC**: Orca writes
+every setting it used at the end of the file (`CONFIG_BLOCK`), and Orca Web rebuilds the printer, process and
+filament presets from it. Slices then match your desktop OrcaSlicer. The "🔪 Slice" button in OpenSCAD Web
+opens Orca Web; the PrusaSlicer service stays on 8097 for comparison.
+
 ## Using with an AI assistant
 
 You can ask Claude (or another AI assistant) to write models that import straight into OpenSCAD Web.

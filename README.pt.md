@@ -78,6 +78,14 @@ com_furo = true;
 $fn = 64;
 ```
 
+## Motor OrcaSlicer (ramo `orca`, experimental)
+
+O ramo `orca` acrescenta um terceiro serviço, o **Orca Web** na porta **8098**, que fatia com o OrcaSlicer.
+Em vez de perfis `.ini`, **importas o perfil a partir de um G-code fatiado no OrcaSlicer do PC**: o Orca escreve
+no fim do ficheiro todas as definições que usou (`CONFIG_BLOCK`), e o Orca Web reconstrói daí os perfis de
+impressora, processo e filamento. Assim fatia igual ao teu OrcaSlicer. O botão "🔪 Fatiar" do OpenSCAD Web
+abre o Orca Web; o serviço com o PrusaSlicer continua na 8097 para comparar.
+
 ## Usar com um assistente de IA
 
 Podes pedir ao Claude (ou a outro assistente de IA) modelos que se importam diretamente no OpenSCAD Web.

@@ -1,0 +1,5 @@
+{
+  "_info": "Ligações às impressoras. type: moonraker (Klipper/Mainsail/Fluidd), octoprint ou none. Os perfis importam-se na página, a partir de um G-code fatiado no OrcaSlicer.",
+  "voron": { "name": "Voron 2.4", "type": "moonraker", "url": "http://192.168.1.XXX:7125", "api_key": "" },
+  "x5sa": { "name": "Tronxy X5SA 330", "type": "moonraker", "url": "http://192.168.1.XXX:7125", "api_key": "" }
+}
