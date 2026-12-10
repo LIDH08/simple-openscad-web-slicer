@@ -10,7 +10,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       ca-certificates curl python3 python3-pip xvfb xauth \
       libgtk-3-0t64 libwebkit2gtk-4.1-0 libgl1 libegl1 libglu1-mesa libgles2 libosmesa6 \
       libgstreamer1.0-0 libgstreamer-plugins-base1.0-0 libsecret-1-0 libsoup-3.0-0 \
-      libfuse2t64 locales fonts-dejavu-core \
+      squashfs-tools locales fonts-dejavu-core \
  && rm -rf /var/lib/apt/lists/*
 
 RUN pip3 install --no-cache-dir "flask==3.*" "gunicorn==23.*"
@@ -21,17 +21,25 @@ RUN set -e; cd /opt; \
     else API=https://api.github.com/repos/SoftFever/OrcaSlicer/releases/tags/$ORCA_VERSION; fi; \
     curl -fsSL "$API" -o release.json; \
     python3 - <<'EOF'
-import json, re
+import json, platform
 r = json.load(open("/opt/release.json"))
-assets = [a for a in r["assets"] if a["name"].lower().endswith(".appimage") and "linux" in a["name"].lower()]
+arm = platform.machine().lower() in ("aarch64", "arm64")
+def is_arm(n): return any(t in n.lower() for t in ("aarch64", "arm64"))
+assets = [a for a in r["assets"] if a["name"].lower().endswith(".appimage") and "linux" in a["name"].lower()
+          and is_arm(a["name"]) == arm]
+if not assets:
+    raise SystemExit("Nenhum AppImage Linux para " + platform.machine() + ": " + ", ".join(a["name"] for a in r["assets"]))
 pick = ([a for a in assets if "2404" in a["name"]] or [a for a in assets if "ubuntu" in a["name"].lower()] or assets)[0]
 open("/opt/orca_url", "w").write(pick["browser_download_url"])
 open("/opt/orca_tag", "w").write(r["tag_name"])
 print("OrcaSlicer", r["tag_name"], pick["name"])
 EOF
-RUN set -e; cd /opt; curl -fsSL "$(cat orca_url)" -o orca.AppImage; chmod +x orca.AppImage; \
-    ./orca.AppImage --appimage-extract >/dev/null; mv squashfs-root orca; rm orca.AppImage; \
-    ln -s /opt/orca/AppRun /usr/local/bin/orca-slicer
+# Extrai a imagem squashfs que vem dentro do AppImage sem o executar (o início do ficheiro é um ELF;
+# o squashfs começa logo a seguir à tabela de secções do ELF)
+RUN set -e; cd /opt; curl -fsSL "$(cat orca_url)" -o orca.AppImage; \
+    OFF=$(python3 -c "import struct;d=open('/opt/orca.AppImage','rb').read(64);b=d[4];e='<' if d[5]==1 else '>';print(struct.unpack(e+'Q',d[40:48])[0]+struct.unpack(e+'H',d[60:62])[0]*struct.unpack(e+'H',d[58:60])[0] if b==2 else struct.unpack(e+'I',d[32:36])[0]+struct.unpack(e+'H',d[48:50])[0]*struct.unpack(e+'H',d[46:48])[0])"); \
+    echo "squashfs em $OFF"; unsquashfs -q -o "$OFF" -d /opt/orca orca.AppImage; rm orca.AppImage; \
+    chmod +x /opt/orca/AppRun; ln -s /opt/orca/AppRun /usr/local/bin/orca-slicer; ls /opt/orca | head
 
 # Listas oficiais de definições (impressora / processo / filamento), tiradas do código do OrcaSlicer desta versão
 RUN set -e; cd /opt; curl -fsSL "https://raw.githubusercontent.com/SoftFever/OrcaSlicer/$(cat orca_tag)/src/libslic3r/Preset.cpp" -o Preset.cpp; \
